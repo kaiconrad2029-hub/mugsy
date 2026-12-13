@@ -15,7 +15,7 @@ export function Toggle({
 }) {
   return (
     <label className="flex cursor-pointer items-start gap-4 rounded-2xl p-3 transition hover:bg-accent-soft">
-      {icon ? <span className="mt-0.5 shrink-0">{icon}</span> : null}
+      {icon ? <span className="mg-tile h-12 w-12">{icon}</span> : null}
       <span className="flex-1">
         <span className="block font-bold text-ink">{label}</span>
         {hint ? <span className="mg-hint mt-0.5 block text-sm">{hint}</span> : null}
@@ -27,11 +27,11 @@ export function Toggle({
         aria-label={label}
         onClick={() => onChange(!checked)}
         className={`relative mt-1 h-7 w-12 shrink-0 rounded-full border-2 transition ${
-          checked ? "border-espresso-900 bg-accent" : "border-line bg-sunken"
+          checked ? "border-outline bg-accent" : "border-line bg-sunken"
         }`}
       >
         <span
-          className={`absolute top-0.5 h-5 w-5 rounded-full border-2 border-espresso-900 bg-cream-50 shadow transition-all ${
+          className={`absolute top-0.5 h-5 w-5 rounded-full border-2 border-outline bg-cream-50 shadow transition-all ${
             checked ? "left-[22px]" : "left-0.5"
           }`}
         />
@@ -50,7 +50,7 @@ export function Segmented<T extends string>({
   onChange: (v: T) => void;
 }) {
   return (
-    <div className="inline-flex gap-1 rounded-2xl border-2 border-line bg-sunken p-1">
+    <div className="inline-flex gap-1 rounded-2xl border-[2.5px] border-outline bg-sunken p-1">
       {options.map((o) => (
         <button
           key={o.value}
@@ -94,7 +94,7 @@ export function Panel({
   return (
     <section className="mg-card p-6">
       <header className="mb-5 flex items-start gap-3">
-        {icon ? <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border-2 border-line bg-sunken">{icon}</span> : null}
+        {icon ? <span className="mg-tile h-12 w-12">{icon}</span> : null}
         <div className="flex-1">
           <h2 className="text-xl font-extrabold">{title}</h2>
           {subtitle ? <p className="mt-0.5 text-sm text-ink-soft">{subtitle}</p> : null}

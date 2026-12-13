@@ -1,6 +1,7 @@
 import {
   IconActivity,
   IconChat,
+  IconCup,
   IconCheck,
   IconFolder,
   IconGear,
@@ -45,7 +46,7 @@ const SCRIPTS: Script[] = [
     prompt: "Clean spam from my inbox and tell me what matters.",
     steps: ["Checking 23 unread emails", "Reading “Your package has shipped”", "Moving 9 junk emails to Trash", "Labelling 4 emails “Receipts”"],
     side: ["Trash  9 promos & spam", "Label  4 × Receipts", "Unread  10 that matter"],
-    reply: "Inbox brewed ☕ 9 junk emails are in Trash. Worth a look: your package ships Friday, the dentist moved you to Tue 3pm, and Sam asked about the weekend.",
+    reply: "Inbox brewed! 9 junk emails are in Trash. Worth a look: your package ships Friday, the dentist moved you to Tue 3pm, and Sam asked about the weekend.",
   },
   {
     key: "web",
@@ -128,9 +129,9 @@ export function AppPreview() {
   ];
 
   return (
-    <div className="mx-auto max-w-6xl overflow-hidden rounded-4xl border-2 border-outline bg-card shadow-pop" role="region" aria-label="Interactive preview of the Mugsy desktop app">
+    <div className="mx-auto max-w-6xl overflow-hidden mg-card-strong rounded-4xl" role="region" aria-label="Interactive preview of the Mugsy desktop app">
       {/* title bar */}
-      <div className="flex items-center gap-2 border-b-2 border-line bg-sunken px-4 py-2.5">
+      <div className="flex items-center gap-2 border-b-[3px] border-outline bg-tile px-4 py-2.5">
         <span className="h-3 w-3 rounded-full bg-accent" />
         <span className="h-3 w-3 rounded-full bg-latte-200" />
         <span className="h-3 w-3 rounded-full bg-foam-300" />
@@ -148,10 +149,10 @@ export function AppPreview() {
               key={n.id}
               onClick={() => setView(n.id)}
               className={`flex items-center gap-2 rounded-xl border-2 px-2.5 py-2 text-left text-sm font-bold transition ${
-                view === n.id ? "border-espresso-900 bg-accent text-on-accent shadow-pop-sm" : "border-transparent text-ink-soft hover:bg-accent-soft"
+                view === n.id ? "border-outline bg-accent text-on-accent shadow-pop-sm" : "border-transparent text-ink-soft hover:bg-accent-soft"
               }`}
             >
-              <span className={`grid h-6 w-6 place-items-center rounded-lg ${view === n.id ? "bg-cream-50" : "bg-sunken"}`}>{n.icon}</span>
+              <span className={`mg-tile h-7 w-7 rounded-lg border-2 ${view === n.id ? "bg-cream-50" : ""}`} style={{ boxShadow: "none" }}>{n.icon}</span>
               {n.label}
             </button>
           ))}
@@ -179,10 +180,10 @@ export function AppPreview() {
           </div>
           {view === "chat" ? (
             <>
-              <div className="bean-pattern flex items-center gap-4 rounded-3xl border-2 border-outline bg-card p-4 shadow-pop-sm">
+              <div className="bean-pattern flex items-center gap-4 mg-card p-4">
                 <MugHelperAvatar variant={mug} state={mugState} size={78} />
                 <div>
-                  <p className="text-xs font-extrabold uppercase tracking-wider text-accent">Good morning ☕</p>
+                  <p className="text-xs font-extrabold uppercase tracking-wider text-accent">Good morning <IconCup size={16} className="-mt-0.5 inline-block" /></p>
                   <p className="font-display text-xl font-black leading-tight">I'm {name}. What can I brew up for you?</p>
                 </div>
               </div>
@@ -193,9 +194,9 @@ export function AppPreview() {
                     <button
                       key={s.key}
                       onClick={() => play(s)}
-                      className="rounded-2xl border-2 border-line bg-card p-3 text-left shadow-soft transition hover:-translate-y-0.5 hover:border-outline hover:shadow-pop-sm"
+                      className="mg-card rounded-2xl p-3 text-left transition hover:-translate-y-0.5"
                     >
-                      <span className="grid h-10 w-10 place-items-center rounded-xl bg-sunken">{s.icon}</span>
+                      <span className="mg-tile h-11 w-11 rounded-xl">{s.icon}</span>
                       <span className="mt-2 block text-sm font-extrabold leading-snug">{s.title}</span>
                     </button>
                   ))}
@@ -203,9 +204,9 @@ export function AppPreview() {
               ) : (
                 <div className="mt-4 space-y-3">
                   <div className="flex justify-end">
-                    <p className="max-w-[80%] rounded-3xl rounded-br-md border-2 border-espresso-900 bg-accent px-4 py-2 text-sm font-semibold text-on-accent">{script.prompt}</p>
+                    <p className="max-w-[80%] rounded-3xl rounded-br-md border-2 border-outline bg-accent px-4 py-2 text-sm font-semibold text-on-accent">{script.prompt}</p>
                   </div>
-                  <div className="rounded-3xl border-2 border-line bg-card p-3">
+                  <div className="mg-card rounded-3xl p-3">
                     <div className="flex items-center gap-2">
                       {running ? (
                         <span className="mg-badge-live">
@@ -236,7 +237,7 @@ export function AppPreview() {
                     <ol className="mt-2 space-y-1">
                       {script.steps.slice(0, running ? done + 1 : done).map((st, i) => (
                         <li key={i} className="flex items-center gap-2 text-xs font-semibold">
-                          {i < done ? <IconCheck size={15} /> : <span className="block h-[15px] w-[15px] animate-spin rounded-full border-2 border-line border-t-accent" />}
+                          {i < done ? <IconCheck size={15} /> : <span className="block h-[15px] w-[15px] animate-spin rounded-full border-[2.5px] border-outline/30 border-t-accent" />}
                           {st}
                         </li>
                       ))}
@@ -245,7 +246,7 @@ export function AppPreview() {
                   {phase === "finished" ? (
                     <div className="flex animate-pop-in items-end gap-2">
                       <MugHelperAvatar variant={mug} size={36} />
-                      <p className="rounded-3xl rounded-bl-md border-2 border-line bg-card px-4 py-2.5 text-sm">{script.reply}</p>
+                      <p className="mg-card rounded-bl-md px-4 py-2.5 text-sm">{script.reply}</p>
                     </div>
                   ) : null}
                 </div>
@@ -263,7 +264,7 @@ export function AppPreview() {
                     key={m.id}
                     onClick={() => setMug(m.id)}
                     className={`flex flex-col items-center rounded-2xl border-2 p-2 transition ${
-                      mug === m.id ? "border-espresso-900 bg-accent-soft shadow-pop-sm" : "border-line bg-card hover:border-accent"
+                      mug === m.id ? "border-outline bg-accent-soft shadow-pop-sm" : "border-line bg-card hover:border-accent"
                     }`}
                   >
                     <MugHelperAvatar variant={m.id} size={72} state={mug === m.id ? "happy" : "idle"} />
@@ -275,15 +276,15 @@ export function AppPreview() {
           ) : null}
 
           {view === "browser" ? (
-            <div className="overflow-hidden rounded-2xl border-2 border-line bg-card">
-              <div className="border-b-2 border-line bg-sunken px-3 py-2 font-mono text-xs text-ink-soft">https://citylibrary.example/hours</div>
+            <div className="overflow-hidden mg-card rounded-2xl">
+              <div className="border-b-[2.5px] border-outline bg-tile px-3 py-2 font-mono text-xs text-ink-soft">https://citylibrary.example/hours</div>
               <div className="space-y-3 p-5">
                 <div className="h-5 w-2/3 rounded-lg bg-latte-200" />
                 <div className="h-3 w-full rounded bg-sunken" />
                 <div className="h-3 w-5/6 rounded bg-sunken" />
                 <div className="grid grid-cols-3 gap-3 pt-2">
                   {["Mon–Fri 9–8", "Sat 10–6", "Sun closed"].map((t) => (
-                    <div key={t} className="rounded-xl border-2 border-line p-3 text-center text-xs font-bold">
+                    <div key={t} className="mg-row p-3 text-center text-xs font-bold">
                       {t}
                     </div>
                   ))}
@@ -307,7 +308,7 @@ export function AppPreview() {
                 <button
                   key={k}
                   onClick={() => setToggles((t) => ({ ...t, [k]: !t[k] }))}
-                  className="flex w-full items-center gap-3 rounded-2xl border-2 border-line bg-card px-4 py-3 text-left"
+                  className="flex w-full items-center gap-3 mg-row bg-card px-4 py-3 text-left"
                   role="switch"
                   aria-checked={toggles[k]}
                 >
@@ -315,8 +316,8 @@ export function AppPreview() {
                     <span className="block text-sm font-extrabold">{label}</span>
                     <span className="block text-xs text-ink-soft">{hint}</span>
                   </span>
-                  <span className={`relative h-6 w-11 rounded-full border-2 transition ${toggles[k] ? "border-espresso-900 bg-accent" : "border-line bg-sunken"}`}>
-                    <span className={`absolute top-0.5 h-4 w-4 rounded-full border-2 border-espresso-900 bg-cream-50 transition-all ${toggles[k] ? "left-[20px]" : "left-0.5"}`} />
+                  <span className={`relative h-6 w-11 rounded-full border-2 transition ${toggles[k] ? "border-outline bg-accent" : "border-line bg-sunken"}`}>
+                    <span className={`absolute top-0.5 h-4 w-4 rounded-full border-2 border-outline bg-cream-50 transition-all ${toggles[k] ? "left-[20px]" : "left-0.5"}`} />
                   </span>
                 </button>
               ))}
@@ -330,14 +331,14 @@ export function AppPreview() {
           {script && done > 0 ? (
             <ul className="space-y-2">
               {script.side.slice(0, Math.max(1, Math.ceil((done / script.steps.length) * script.side.length))).map((s) => (
-                <li key={s} className="animate-pop-in rounded-xl border-2 border-line bg-canvas px-2.5 py-2 font-mono text-[11px]">
+                <li key={s} className="animate-pop-in mg-row bg-canvas px-2.5 py-2 font-mono text-[11px]">
                   {s}
                 </li>
               ))}
             </ul>
           ) : (
             <div className="mt-6 flex flex-col items-center gap-2 text-center text-xs text-ink-soft">
-              <span className="grid h-14 w-14 place-items-center rounded-2xl border-2 border-dashed border-line bg-sunken">
+              <span className="mg-tile h-14 w-14 border-dashed">
                 <IconFolder size={30} />
               </span>
               Files and pages Mugsy touches show up here.

@@ -43,7 +43,7 @@ export function SavedSitesScreen() {
         }
       />
 
-      <div className="mb-6 flex items-start gap-4 rounded-3xl border-2 border-line bg-card p-5 shadow-soft">
+      <div className="mb-6 flex items-start gap-4 mg-card p-5">
         <IconLock size={40} />
         <div className="text-sm">
           <p className="font-extrabold">How your logins stay safe</p>
@@ -113,7 +113,7 @@ export function SavedSitesScreen() {
         <div className="grid grid-cols-2 gap-4">
           {sites.map((s) => (
             <article key={s.id} className="mg-card flex items-center gap-4 p-5">
-              <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border-2 border-line bg-sunken">
+              <span className="mg-tile h-14 w-14">
                 <IconGlobe size={32} />
               </span>
               <div className="min-w-0 flex-1">
@@ -149,7 +149,7 @@ export function SavedSitesScreen() {
           ))}
         </div>
       ) : !form ? (
-        <div className="flex flex-col items-center gap-3 rounded-4xl border-2 border-dashed border-line p-12 text-center">
+        <div className="flex flex-col items-center gap-3 rounded-4xl border-[3px] border-dashed border-outline/40 p-12 text-center">
           <IconKeyring size={64} />
           <p className="text-lg font-extrabold">No saved sites yet</p>
           <p className="max-w-sm text-sm text-ink-soft">Add a site, then try: “Log in to my library account and renew my books.”</p>

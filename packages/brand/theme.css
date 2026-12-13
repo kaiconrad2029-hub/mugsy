@@ -17,8 +17,10 @@
   --mg-canvas: #f6efea;        /* warm oat milk */
   --mg-card: #fffdfb;          /* creamy foam white */
   --mg-sunken: #efe5dc;        /* steamed milk */
-  --mg-line: #d8c7b8;          /* soft latte border */
-  --mg-outline: #231a16;       /* crisp espresso outline */
+  --mg-line: #d8c7b8;          /* soft latte divider */
+  --mg-outline: #2b1d17;       /* cartoon ink outline */
+  --mg-tile: #fbe7d3;          /* icon tile: milky latte */
+  --mg-gloss: rgb(255 255 255 / 0.75); /* cartoon highlight along the top edge */
   --mg-ink: #231a16;           /* deep espresso roast */
   --mg-ink-soft: #6e5d53;      /* roasted mocha */
   --mg-accent: #d96b27;
@@ -37,10 +39,12 @@
 .dark {
   color-scheme: dark;
   --mg-canvas: #1a1411;        /* rich dark espresso */
-  --mg-card: #251d19;          /* dark roast mocha */
-  --mg-sunken: #1f1815;
+  --mg-card: #2f2520;          /* dark roast mocha */
+  --mg-sunken: #251d19;
   --mg-line: #46362e;
-  --mg-outline: #46362e;
+  --mg-outline: #0f0a08;       /* ink outline, darker than the cup */
+  --mg-tile: #5a463a;          /* mid-roast icon tile so dark outlines still read */
+  --mg-gloss: rgb(255 255 255 / 0.07);
   --mg-ink: #f5ede6;           /* warm cream */
   --mg-ink-soft: #b8a699;      /* latte foam */
   --mg-accent: #d96b27;
@@ -68,6 +72,7 @@
   --color-accent-soft: var(--mg-accent-soft);
   --color-on-accent: var(--mg-on-accent);
   --color-visor: var(--mg-visor);
+  --color-tile: var(--mg-tile);
 }
 
 /* ---------- Static palette ---------- */
@@ -94,9 +99,12 @@
 
   --radius-4xl: 2rem;
 
-  --shadow-soft: 0 2px 0 0 rgb(var(--mg-shadow-color) / 0.08), 0 12px 28px -12px rgb(var(--mg-shadow-color) / 0.35);
-  --shadow-pop: 3px 3px 0 0 var(--mg-outline);
-  --shadow-pop-sm: 2px 2px 0 0 var(--mg-outline);
+  /* cartoon "sticker" shadows: hard offset ink + a gloss line along the top */
+  --shadow-soft: 4px 4px 0 0 var(--mg-outline), inset 0 3px 0 0 var(--mg-gloss);
+  --shadow-sticker: 4px 4px 0 0 var(--mg-outline), inset 0 3px 0 0 var(--mg-gloss);
+  --shadow-sticker-lg: 6px 6px 0 0 var(--mg-outline), inset 0 3px 0 0 var(--mg-gloss);
+  --shadow-pop: 4px 4px 0 0 var(--mg-outline);
+  --shadow-pop-sm: 2.5px 2.5px 0 0 var(--mg-outline);
   --shadow-glow: 0 0 0 4px var(--mg-accent-soft);
 
   --animate-float: mug-float 5s ease-in-out infinite;
@@ -139,38 +147,51 @@
 
 /* ---------- Reusable component classes ---------- */
 @layer components {
+  /* Cartoon cards: chunky ink outline, hard offset shadow, glossy top edge */
   .mg-card {
-    @apply rounded-3xl border-2 border-line bg-card shadow-soft;
+    @apply rounded-[1.75rem] border-[3px] border-outline bg-card shadow-sticker;
   }
   .mg-card-strong {
-    @apply rounded-3xl border-2 border-outline bg-card shadow-pop;
+    @apply rounded-[1.75rem] border-[3px] border-outline bg-card shadow-sticker-lg;
+  }
+  /* rounded square that holds an icon */
+  .mg-tile {
+    @apply grid shrink-0 place-items-center rounded-2xl border-[2.5px] border-outline bg-tile shadow-pop-sm;
+  }
+  /* a row / item inside a card */
+  .mg-row {
+    @apply rounded-2xl border-2 border-outline bg-sunken;
   }
   .mg-btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-2xl border-2 border-outline bg-card px-4 py-2.5 font-semibold text-ink shadow-pop-sm transition
-      hover:-translate-y-0.5 hover:shadow-pop active:translate-y-0 active:shadow-none disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-2xl border-[2.5px] border-outline bg-card px-4 py-2.5 font-bold text-ink shadow-pop-sm transition
+      hover:-translate-y-0.5 hover:shadow-pop active:translate-y-0.5 active:shadow-none disabled:cursor-not-allowed disabled:opacity-50;
   }
   .mg-btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-2xl border-2 border-espresso-900 bg-accent px-4 py-2.5 font-bold text-on-accent shadow-pop-sm transition
-      hover:-translate-y-0.5 hover:bg-accent-hover hover:shadow-pop active:translate-y-0 active:shadow-none disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-2xl border-[2.5px] border-outline bg-accent px-4 py-2.5 font-extrabold text-on-accent shadow-pop-sm transition
+      hover:-translate-y-0.5 hover:bg-accent-hover hover:shadow-pop active:translate-y-0.5 active:shadow-none disabled:cursor-not-allowed disabled:opacity-50;
+    box-shadow: 2.5px 2.5px 0 0 var(--mg-outline), inset 0 3px 0 0 rgb(255 255 255 / 0.3);
   }
   .mg-btn-ghost {
-    @apply inline-flex items-center gap-2 rounded-2xl px-3 py-2 font-semibold text-ink-soft transition hover:bg-accent-soft hover:text-ink;
+    @apply inline-flex items-center gap-2 rounded-2xl px-3 py-2 font-bold text-ink-soft transition hover:bg-accent-soft hover:text-ink;
   }
   .mg-input {
-    @apply w-full rounded-2xl border-2 border-line bg-card px-4 py-2.5 text-ink placeholder:text-ink-soft/60 transition
+    @apply w-full rounded-2xl border-[2.5px] border-outline bg-card px-4 py-2.5 text-ink placeholder:text-ink-soft/60 transition
       focus:border-accent focus:shadow-glow focus:outline-none;
+    box-shadow: inset 2px 2px 0 0 rgb(0 0 0 / 0.06);
   }
   .mg-label {
-    @apply mb-1.5 block text-sm font-bold text-ink;
+    @apply mb-1.5 block text-sm font-extrabold text-ink;
   }
   .mg-hint {
     @apply text-xs text-ink-soft;
   }
   .mg-badge {
-    @apply inline-flex items-center gap-1.5 rounded-full border-2 border-line bg-sunken px-2.5 py-0.5 text-xs font-bold text-ink-soft;
+    @apply inline-flex items-center gap-1.5 rounded-full border-2 border-outline bg-tile px-2.5 py-0.5 text-xs font-extrabold text-ink;
+    box-shadow: 1.5px 1.5px 0 0 var(--mg-outline);
   }
   .mg-badge-live {
-    @apply inline-flex items-center gap-1.5 rounded-full bg-accent px-2.5 py-0.5 text-xs font-bold text-on-accent;
+    @apply inline-flex items-center gap-1.5 rounded-full border-2 border-outline bg-accent px-2.5 py-0.5 text-xs font-extrabold text-on-accent;
+    box-shadow: 1.5px 1.5px 0 0 var(--mg-outline);
   }
 }
 
@@ -188,8 +209,6 @@
 .mug-avatar .mug-eye path { transition: d 0.32s cubic-bezier(0.34, 1.3, 0.64, 1); }
 .mug-avatar .mug-visor-glow { transition: opacity 0.4s ease; opacity: 0.72; }
 
-/* dark mugs get a whisper of rim light on espresso backgrounds */
-.dark .mug-avatar .mug-art { filter: drop-shadow(0 0 1.2px rgb(245 237 230 / 0.35)); }
 
 @keyframes mug-blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.08); } }
 @keyframes mug-blink-double { 0%, 86%, 92%, 100% { transform: scaleY(1); } 89%, 95% { transform: scaleY(0.08); } }

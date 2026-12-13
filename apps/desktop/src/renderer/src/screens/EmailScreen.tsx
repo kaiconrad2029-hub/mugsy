@@ -1,4 +1,4 @@
-import { IconEnvelope, IconInboxBroom, MugHelperAvatar } from "@mugsy/brand";
+import { IconBean, IconCheck, IconEnvelope, IconInboxBroom, MugHelperAvatar } from "@mugsy/brand";
 import type { EmailSettings } from "@shared/types";
 import { useEffect, useState } from "react";
 import { Field, Notice, PageHeader, Panel } from "../components/ui";
@@ -70,7 +70,7 @@ export function EmailScreen() {
                 key={p}
                 onClick={() => (p === "custom" ? setCfg({ ...cfg, preset: "custom" }) : pick(p))}
                 className={`rounded-2xl border-2 px-4 py-2 font-bold transition ${
-                  cfg.preset === p ? "border-espresso-900 bg-accent text-on-accent shadow-pop-sm" : "border-line bg-card hover:border-accent"
+                  cfg.preset === p ? "border-outline bg-accent text-on-accent shadow-pop-sm" : "border-line bg-card hover:border-accent"
                 }`}
               >
                 {PRESET_LABEL[p] ?? p}
@@ -78,7 +78,12 @@ export function EmailScreen() {
             ))}
           </div>
           <div className="mt-4">
-            <Notice>💡 {HELP[cfg.preset] ?? HELP.custom}</Notice>
+            <Notice>
+              <span className="flex items-start gap-2.5">
+                <IconBean size={22} className="shrink-0" />
+                <span>{HELP[cfg.preset] ?? HELP.custom}</span>
+              </span>
+            </Notice>
           </div>
 
           <div className="mt-5 grid grid-cols-2 gap-4">
@@ -97,7 +102,7 @@ export function EmailScreen() {
             </Field>
           </div>
 
-          <details className="mt-5 rounded-2xl border-2 border-line p-4" open={cfg.preset === "custom"}>
+          <details className="mt-5 mg-row p-4" open={cfg.preset === "custom"}>
             <summary className="cursor-pointer font-bold">Server settings</summary>
             <div className="mt-4 grid grid-cols-[1fr_110px_auto] items-end gap-3">
               <Field label="IMAP host">
@@ -142,8 +147,8 @@ export function EmailScreen() {
                 "Draft replies (sending asks first)",
                 "Never auto-clicks links in emails",
               ].map((t) => (
-                <li key={t} className="rounded-xl bg-sunken px-3 py-2 font-semibold">
-                  ☕ {t}
+                <li key={t} className="flex items-center gap-2 rounded-xl border-2 border-outline bg-sunken px-3 py-2 font-semibold">
+                  <IconCheck size={20} className="shrink-0" /> {t}
                 </li>
               ))}
             </ul>

@@ -4,7 +4,7 @@ import { REPO_URL } from "../config";
 export function Free() {
   return (
     <section id="free" className="scroll-mt-24 px-6 py-24">
-      <div className="dark mx-auto max-w-6xl overflow-hidden rounded-4xl border-2 border-espresso-900 bg-espresso-900 text-cream-100 shadow-pop">
+      <div className="dark mx-auto max-w-6xl overflow-hidden rounded-4xl border-2 border-outline bg-espresso-900 text-cream-100 shadow-pop">
         <div className="grid gap-10 p-10 md:grid-cols-[1.3fr_1fr] md:p-14">
           <div>
             <span className="inline-flex items-center gap-2 rounded-full bg-accent px-3 py-1 text-sm font-extrabold text-white">

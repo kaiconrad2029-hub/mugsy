@@ -29,11 +29,11 @@ export function Setup() {
         </div>
         <ol className="mt-14 grid gap-6 md:grid-cols-3">
           {STEPS.map((s, i) => (
-            <li key={s.title} className="relative rounded-3xl border-2 border-line bg-canvas p-6 pt-10">
-              <span className="absolute -top-5 left-6 grid h-10 w-10 place-items-center rounded-full border-2 border-espresso-900 bg-accent font-display text-lg font-black text-white shadow-pop-sm">
+            <li key={s.title} className="relative mg-card bg-canvas p-6 pt-10">
+              <span className="absolute -top-5 left-6 grid h-11 w-11 place-items-center rounded-full border-[3px] border-outline bg-accent font-display text-lg font-black text-white shadow-pop-sm">
                 {i + 1}
               </span>
-              <span className="grid h-16 w-16 place-items-center rounded-2xl border-2 border-line bg-card">{s.icon}</span>
+              <span className="mg-tile h-16 w-16">{s.icon}</span>
               <h3 className="mt-4 text-xl font-black">{s.title}</h3>
               <p className="mt-2 text-ink-soft">{s.body}</p>
             </li>

@@ -1,14 +1,14 @@
 import {
   IconBean,
   IconBrowser,
-  IconEye,
+  IconTaste,
   IconFolder,
   IconGear,
   IconMonitor,
   IconMoon,
-  IconShield,
-  IconSparkle,
-  IconSteam,
+  IconHotCup,
+  IconMokaPot,
+  IconTipJar,
   IconSun,
   IconTrash,
 } from "@mugsy/brand";
@@ -65,7 +65,7 @@ export function SettingsScreen() {
               . It's encrypted in your OS vault.
             </>
           }
-          icon={<IconBean size={28} />}
+          icon={<IconBean size={30} />}
           actions={settings.hasGroqKey ? <span className="mg-badge-live">Key saved</span> : <span className="mg-badge">No key yet</span>}
         >
           <div className="grid grid-cols-[1fr_auto] items-end gap-3">
@@ -123,18 +123,18 @@ export function SettingsScreen() {
         <Panel
           title="Automation & Permissions"
           subtitle="You're in control — without a pop-up every five seconds."
-          icon={<IconShield size={28} />}
+          icon={<IconHotCup size={30} />}
         >
           <div className="divide-y-2 divide-line/60">
             <Toggle
-              icon={<IconSparkle size={26} />}
+              icon={<IconMokaPot size={30} />}
               label="Autonomous Mode"
               hint="Read, summarize, organize folders, sort email and browse without asking at each step. Turn off to approve every change."
               checked={settings.autonomousMode}
               onChange={(v) => patch({ autonomousMode: v })}
             />
             <Toggle
-              icon={<IconShield size={26} />}
+              icon={<IconHotCup size={30} />}
               label="Confirm High-Risk Actions"
               hint="Ask first before permanently deleting files, sending email, or clicking through payment / checkout pages."
               checked={settings.confirmHighRisk}
@@ -149,21 +149,21 @@ export function SettingsScreen() {
               </div>
             ) : null}
             <Toggle
-              icon={<IconEye size={26} />}
+              icon={<IconTaste size={30} />}
               label="Dry-Run Preview Mode"
               hint="File moves, new folders and deletions become a plan you review and apply with one click."
               checked={settings.dryRun}
               onChange={(v) => patch({ dryRun: v })}
             />
             <Toggle
-              icon={<IconSteam size={26} />}
+              icon={<IconTipJar size={30} />}
               label="Token Saver Mode"
               hint="Compact page snapshots, shorter tool output, trimmed history and focused tool belts per helper — stays well inside Groq's free limits."
               checked={settings.tokenSaver}
               onChange={(v) => patch({ tokenSaver: v })}
             />
             <div className="flex items-center gap-4 p-3">
-              <IconGear size={26} />
+              <IconGear size={30} />
               <div className="flex-1">
                 <span className="block font-bold">Max steps per task</span>
                 <span className="mg-hint text-sm">Each step is one AI call. Lower = gentler on free-tier limits.</span>
@@ -176,14 +176,14 @@ export function SettingsScreen() {
                 onChange={(e) => patch({ maxSteps: Number(e.target.value) })}
                 className="w-40 accent-[#D96B27]"
               />
-              <span className="w-10 rounded-xl bg-sunken py-1 text-center font-mono font-bold">{settings.maxSteps}</span>
+              <span className="w-10 rounded-xl border-2 border-outline bg-tile py-1 text-center font-mono font-bold">{settings.maxSteps}</span>
             </div>
           </div>
 
-          <div className="mt-4 rounded-2xl border-2 border-line p-4">
+          <div className="mt-4 mg-row p-4">
             <div className="mb-3 flex items-center gap-2">
-              <IconFolder size={22} />
-              <span className="flex-1 font-bold">Allowed folders</span>
+              <IconFolder size={26} />
+              <span className="flex-1 font-extrabold">Allowed folders</span>
               <button className="mg-btn py-1.5 text-sm" onClick={addFolder}>
                 Add folder
               </button>
@@ -191,7 +191,7 @@ export function SettingsScreen() {
             <p className="mg-hint mb-3">Helpers can only read or change files inside these folders.</p>
             <ul className="space-y-1.5">
               {settings.allowedFolders.map((f) => (
-                <li key={f} className="flex items-center gap-2 rounded-xl bg-sunken px-3 py-2">
+                <li key={f} className="flex items-center gap-2 rounded-xl border-2 border-outline bg-card px-3 py-2">
                   <span className="flex-1 truncate font-mono text-sm">{f}</span>
                   <button
                     className="mg-btn-ghost px-2 py-1"
@@ -208,7 +208,7 @@ export function SettingsScreen() {
         </Panel>
 
         {/* ---------------- Browser ---------------- */}
-        <Panel title="Web browsing" subtitle="Playwright drives a separate Mugsy browser profile — your own browser is never touched." icon={<IconBrowser size={28} />}>
+        <Panel title="Web browsing" subtitle="Playwright drives a separate Mugsy browser profile — your own browser is never touched." icon={<IconBrowser size={30} />}>
           <div className="grid grid-cols-2 gap-4">
             <Field label="Browser engine" hint="Auto tries Chrome, then Edge, then Playwright's Chromium.">
               <select className="mg-input" value={settings.browserChannel} onChange={(e) => patch({ browserChannel: e.target.value as BrowserChannel })}>

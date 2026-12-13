@@ -21,16 +21,16 @@ export function ConfirmDock() {
       <div
         role="alertdialog"
         aria-labelledby="confirm-title"
-        className="pointer-events-auto w-full max-w-xl animate-pop-in rounded-3xl border-2 border-outline bg-card p-5 shadow-pop"
+        className="pointer-events-auto w-full max-w-xl animate-pop-in mg-card-strong p-5"
       >
         <div className="flex items-start gap-4">
           <div className="shrink-0">
             {c.kind === "human" ? (
-              <span className="grid h-14 w-14 place-items-center rounded-2xl bg-accent-soft">
+              <span className="mg-tile h-14 w-14">
                 <IconBrowser size={34} />
               </span>
             ) : high ? (
-              <span className="grid h-14 w-14 place-items-center rounded-2xl bg-accent-soft">
+              <span className="mg-tile h-14 w-14">
                 <IconShield size={34} />
               </span>
             ) : (

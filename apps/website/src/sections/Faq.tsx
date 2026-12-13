@@ -1,4 +1,4 @@
-import { IconGithub, MugsyWordmark } from "@mugsy/brand";
+import { IconCup, IconGithub, MugsyWordmark } from "@mugsy/brand";
 import { REPO_URL, VERSION } from "../config";
 
 const QA = [
@@ -37,7 +37,7 @@ export function Faq() {
           <details key={item.q} className="group mg-card p-5 open:border-outline">
             <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-lg font-extrabold">
               {item.q}
-              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border-2 border-line text-accent transition group-open:rotate-45">+</span>
+              <span className="mg-tile h-9 w-9 rounded-full text-lg font-black text-accent transition group-open:rotate-45">+</span>
             </summary>
             <p className="mt-3 text-ink-soft">{item.a}</p>
           </details>
@@ -52,7 +52,7 @@ export function Footer() {
     <footer className="border-t-2 border-line bg-card">
       <div className="mx-auto flex max-w-6xl flex-col items-center gap-4 px-6 py-10 md:flex-row">
         <MugsyWordmark size={34} />
-        <p className="text-sm text-ink-soft md:ml-4">v{VERSION} · MIT License · Made with ☕ by the Mugsy contributors</p>
+        <p className="text-sm text-ink-soft md:ml-4">v{VERSION} · MIT License · Made with <IconCup size={18} className="-mt-1 inline-block" /> by the Mugsy contributors</p>
         <a href={REPO_URL} className="mg-btn-ghost md:ml-auto">
           <IconGithub size={20} /> Source on GitHub
         </a>

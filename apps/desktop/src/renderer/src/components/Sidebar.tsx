@@ -1,5 +1,6 @@
 import {
   IconActivity,
+  IconBean,
   IconChat,
   IconEnvelope,
   IconGear,
@@ -53,12 +54,12 @@ export function Sidebar() {
               onClick={() => setScreen(id)}
               className={`group flex items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left text-[15px] font-bold transition ${
                 active
-                  ? "border-2 border-espresso-900 bg-accent text-on-accent shadow-pop-sm"
-                  : "border-2 border-transparent text-ink-soft hover:bg-accent-soft hover:text-ink"
+                  ? "border-[2.5px] border-outline bg-accent text-on-accent shadow-pop-sm"
+                  : "border-[2.5px] border-transparent text-ink-soft hover:bg-accent-soft hover:text-ink"
               }`}
             >
-              <span className={`grid h-8 w-8 place-items-center rounded-xl ${active ? "bg-cream-50" : "bg-sunken"}`}>
-                <Icon size={22} />
+              <span className={`mg-tile h-9 w-9 rounded-xl ${active ? "bg-cream-50" : ""}`} style={{ boxShadow: "none" }}>
+                <Icon size={24} />
               </span>
               <span className="flex-1">{label}</span>
               {id === "activity" && browser.open ? <span className="h-2 w-2 rounded-full bg-[#6E9B5A]" title="Browser open" /> : null}
@@ -71,7 +72,7 @@ export function Sidebar() {
         {helper ? (
           <button
             onClick={() => setScreen("helpers")}
-            className="no-drag flex w-full items-center gap-3 rounded-3xl border-2 border-line bg-sunken p-3 text-left transition hover:border-accent"
+            className="no-drag flex w-full items-center gap-3 rounded-3xl border-[2.5px] border-outline bg-tile p-3 text-left shadow-pop-sm transition hover:-translate-y-0.5"
           >
             <MugHelperAvatar variant={helper.variant} state={mug} size={52} />
             <span className="min-w-0 flex-1">
@@ -84,8 +85,11 @@ export function Sidebar() {
           </button>
         ) : null}
         {!settings?.hasGroqKey ? (
-          <button onClick={() => setScreen("settings")} className="mt-2 w-full rounded-2xl bg-accent-soft px-3 py-2 text-left text-xs font-bold text-accent">
-            ☕ Add your free Groq key to start →
+          <button
+            onClick={() => setScreen("settings")}
+            className="mt-3 flex w-full items-center gap-2 rounded-2xl border-[2.5px] border-outline bg-accent px-3 py-2 text-left text-xs font-extrabold text-on-accent shadow-pop-sm"
+          >
+            <IconBean size={20} /> Add your free Groq key to start →
           </button>
         ) : null}
       </div>

@@ -1,4 +1,4 @@
-import { MUG_STATES, MUG_VARIANTS, MugHelperAvatar, type MugState } from "@mugsy/brand";
+import { IconCup, MUG_STATES, MUG_VARIANTS, MugHelperAvatar, type MugState } from "@mugsy/brand";
 import { useEffect, useState } from "react";
 import { DownloadButtons } from "../components/DownloadButtons";
 
@@ -21,9 +21,11 @@ export function Hero() {
     <section id="top" className="bean-pattern relative overflow-hidden border-b-2 border-line">
       <div className="mx-auto max-w-6xl px-6 pb-10 pt-16 md:pt-20">
         <div className="mx-auto max-w-3xl text-center">
-          <span className="mg-badge mx-auto">☕ 100% free · open source · runs on your computer</span>
+          <span className="mg-badge mx-auto py-1 text-sm">
+            <IconCup size={20} /> 100% free · open source · runs on your computer
+          </span>
           <h1 className="mt-5 text-5xl font-black leading-[1.05] md:text-7xl">
-            Your cozy little <span className="squiggle whitespace-nowrap text-accent">AI helper</span> for files, email &amp; the web.
+            Your cozy little <span className="whitespace-nowrap text-accent">AI helper</span> for files, email &amp; the web.
           </h1>
           <p className="mx-auto mt-6 max-w-2xl text-lg text-ink-soft md:text-xl">
             Pick a coffee-mug helper, tell it what you need, and Mugsy tidies your folders, cleans your inbox and browses websites for you — powered by your own
@@ -54,7 +56,7 @@ export function Hero() {
               </button>
             ))}
           </div>
-          <div className="shelf relative z-0 -mt-3 h-5 rounded-full border-2 border-espresso-900 shadow-pop" />
+          <div className="shelf relative z-0 -mt-3 h-5 rounded-full border-2 border-outline shadow-pop" />
           <div className="mt-4 grid grid-cols-6 gap-2 px-2 text-center md:px-8">
             {MUG_VARIANTS.map((m) => (
               <div key={m.id}>
@@ -74,7 +76,7 @@ export function Hero() {
                   setMood(s.id);
                 }}
                 className={`rounded-full border-2 px-3 py-1 text-sm font-bold transition ${
-                  mood === s.id ? "border-espresso-900 bg-accent text-on-accent shadow-pop-sm" : "border-line bg-card text-ink-soft hover:border-accent hover:text-ink"
+                  mood === s.id ? "border-outline bg-accent text-on-accent shadow-pop-sm" : "border-line bg-card text-ink-soft hover:border-accent hover:text-ink"
                 }`}
               >
                 {s.label}

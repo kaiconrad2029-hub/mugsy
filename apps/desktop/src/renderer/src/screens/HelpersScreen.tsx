@@ -48,7 +48,7 @@ export function HelpersScreen() {
         <section className="mg-card-strong mb-8 animate-pop-in p-6">
           <h2 className="text-xl font-extrabold">{draft.id ? `Edit ${draft.name}` : "Brew a new helper"}</h2>
           <div className="mt-5 grid grid-cols-[220px_1fr] gap-8">
-            <div className="flex flex-col items-center gap-3 rounded-3xl border-2 border-line bg-sunken p-6">
+            <div className="flex flex-col items-center gap-3 mg-row rounded-3xl p-6">
               <MugHelperAvatar variant={draft.variant} state={preview} size={160} />
               <p className="text-center font-extrabold">{draft.name || "Unnamed helper"}</p>
               <span className="mg-badge">{SPECIALTIES.find((s) => s.id === draft.specialty)?.label}</span>
@@ -79,7 +79,7 @@ export function HelpersScreen() {
                       onClick={() => setDraft({ ...draft, variant: m.id })}
                       title={`${m.name} — ${m.tagline}`}
                       className={`flex flex-col items-center rounded-2xl border-2 p-2 transition ${
-                        draft.variant === m.id ? "border-espresso-900 bg-accent-soft shadow-pop-sm" : "border-line bg-card hover:border-accent"
+                        draft.variant === m.id ? "border-outline bg-accent-soft shadow-pop-sm" : "border-outline/25 bg-card hover:border-outline"
                       }`}
                     >
                       <MugHelperAvatar variant={m.id} size={64} state={draft.variant === m.id ? "happy" : "idle"} />
@@ -96,7 +96,7 @@ export function HelpersScreen() {
                       key={s.id}
                       onClick={() => setDraft({ ...draft, specialty: s.id })}
                       className={`rounded-2xl border-2 p-3 text-left transition ${
-                        draft.specialty === s.id ? "border-espresso-900 bg-accent text-on-accent" : "border-line bg-card hover:border-accent"
+                        draft.specialty === s.id ? "border-outline bg-accent text-on-accent shadow-pop-sm" : "border-outline/25 bg-card hover:border-outline"
                       }`}
                     >
                       <span className="block text-sm font-extrabold">{s.label}</span>
@@ -130,10 +130,10 @@ export function HelpersScreen() {
         {settings.helpers.map((h) => {
           const active = h.id === settings.activeHelperId;
           return (
-            <article key={h.id} className={`relative rounded-3xl border-2 bg-card p-5 transition ${active ? "border-outline shadow-pop" : "border-line shadow-soft"}`}>
+            <article key={h.id} className={`relative mg-card p-5 transition ${active ? "shadow-sticker-lg" : ""}`}>
               {active ? <span className="mg-badge-live absolute right-4 top-4">Active</span> : null}
               <div className="flex items-center gap-4">
-                <div className="rounded-3xl bg-sunken p-2">
+                <div className="mg-tile rounded-3xl p-2">
                   <MugHelperAvatar variant={h.variant} state={active ? liveMood : "idle"} size={84} />
                 </div>
                 <div className="min-w-0">

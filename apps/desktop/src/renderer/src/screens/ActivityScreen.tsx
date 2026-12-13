@@ -1,4 +1,4 @@
-import { IconBrowser, IconCheck, IconFolder, IconGlobe, IconSparkle, IconX } from "@mugsy/brand";
+import { IconBrowser, IconCheck, IconCup, IconFolder, IconGlobe, IconSparkle, IconX } from "@mugsy/brand";
 import { useState } from "react";
 import { PageHeader } from "../components/ui";
 import { useStore, type ActivityEntry } from "../lib/store";
@@ -9,7 +9,7 @@ const ICON: Record<ActivityEntry["icon"], React.ReactNode> = {
   fail: <IconX size={16} />,
   file: <IconFolder size={20} />,
   web: <IconGlobe size={20} />,
-  info: <IconSparkle size={20} />,
+  info: <IconCup size={20} />,
 };
 
 export function ActivityScreen() {
@@ -42,7 +42,7 @@ export function ActivityScreen() {
 
       <div className="grid grid-cols-[1.6fr_1fr] gap-6">
         <section className="mg-card overflow-hidden">
-          <div className="flex items-center gap-2 border-b-2 border-line bg-sunken px-4 py-3">
+          <div className="flex items-center gap-2 border-b-[3px] border-outline bg-tile px-4 py-3">
             <span className="flex gap-1.5">
               <span className="h-3 w-3 rounded-full bg-accent" />
               <span className="h-3 w-3 rounded-full bg-latte-200" />
@@ -68,9 +68,9 @@ export function ActivityScreen() {
           </div>
           <div className="bg-canvas p-4">
             {browser.open && browser.screenshot ? (
-              <img src={browser.screenshot} alt={`Live view of ${browser.title}`} className="w-full rounded-2xl border-2 border-line" />
+              <img src={browser.screenshot} alt={`Live view of ${browser.title}`} className="w-full rounded-2xl border-[2.5px] border-outline" />
             ) : (
-              <div className="grid aspect-[16/10] place-items-center rounded-2xl border-2 border-dashed border-line bg-sunken">
+              <div className="grid aspect-[16/10] place-items-center rounded-2xl border-[3px] border-dashed border-outline/40 bg-sunken">
                 <div className="flex flex-col items-center gap-3 text-center">
                   <IconBrowser size={64} />
                   <p className="max-w-xs text-sm text-ink-soft">No page open yet. Ask a helper to browse, or open a page yourself.</p>
@@ -101,8 +101,8 @@ export function ActivityScreen() {
           <ol className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
             {activity.length ? (
               activity.map((a) => (
-                <li key={a.id} className="flex gap-3 rounded-2xl bg-sunken p-3">
-                  <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-xl bg-card">{ICON[a.icon]}</span>
+                <li key={a.id} className="flex gap-3 mg-row p-3">
+                  <span className="mg-tile mt-0.5 h-8 w-8 rounded-xl">{ICON[a.icon]}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-bold">{a.text}</span>
                     {a.detail ? <span className="block truncate font-mono text-xs text-ink-soft">{a.detail}</span> : null}
@@ -111,7 +111,7 @@ export function ActivityScreen() {
                 </li>
               ))
             ) : (
-              <li className="rounded-2xl border-2 border-dashed border-line p-6 text-center text-sm text-ink-soft">Nothing brewed yet today.</li>
+              <li className="rounded-2xl border-[3px] border-dashed border-outline/40 p-6 text-center text-sm text-ink-soft">Nothing brewed yet today.</li>
             )}
           </ol>
         </section>

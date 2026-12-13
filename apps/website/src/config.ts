@@ -4,7 +4,7 @@
  * with stable file names, so the "latest/download" links always work.
  */
 export const GITHUB_REPO = "kaiconrad2029-hub/mugsy";
-export const VERSION = "0.1.0";
+export const VERSION = "0.1.1";
 
 const latest = (file: string) => `https://github.com/${GITHUB_REPO}/releases/latest/download/${file}`;
 

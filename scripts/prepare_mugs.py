@@ -17,6 +17,50 @@ boxes = {
  'classic-cream':(172,110,252,224), 'espresso-saucer':(584,128,265,200), 'travel-tumbler':(1048,88,184,261),
  'latte-diner':(168,447,261,221), 'dark-roast':(604,445,249,224), 'terracotta':(1043,446,247,222)}
 P, S, BOTTOM = 8, 300, 292
+
+def defringe(col, alpha):
+    """Remove the light halo left over from the sheet's cream background:
+    pull the silhouette in by ~1.5px, give the edge a fresh soft anti-aliased alpha,
+    and bleed solid interior colour out under the new edge so no background tint remains."""
+    solid = (alpha > 0.5).astype(np.uint8)
+    # knock out leftover background pixels along the edge: much lighter than their neighbourhood
+    lum = col @ np.array([0.11, 0.59, 0.30], np.float32)          # BGR → luminance
+    local = cv2.medianBlur(np.clip(lum,0,255).astype(np.uint8), 7).astype(np.float32)
+    edge = cv2.dilate((1-solid), np.ones((7,7),np.uint8)).astype(bool) & solid.astype(bool)
+    speck = edge & (lum > local + 45) & (lum > 150)
+    solid[speck] = 0
+    # fill tiny holes / specks first
+    solid = cv2.morphologyEx(solid, cv2.MORPH_OPEN, np.ones((2,2),np.uint8))
+    k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3,3))
+    core = cv2.erode(solid, k, iterations=2)          # trusted interior colours
+    shape = cv2.erode(solid, k, iterations=1)         # new, slightly tighter silhouette
+    # drop stray specks: keep only the mug itself (largest connected piece)
+    n, lab, st, _ = cv2.connectedComponentsWithStats(shape)
+    if n > 2:
+        biggest = 1 + int(np.argmax(st[1:, cv2.CC_STAT_AREA]))
+        shape = (lab == biggest).astype(np.uint8)
+        core = core & shape
+    # soft edge: supersample-style blur of the binary silhouette
+    a = cv2.GaussianBlur(shape.astype(np.float32), (0,0), 0.75)
+    a = np.clip((a - 0.5) * 1.6 + 0.5, 0, 1) * (cv2.dilate(shape, k) > 0)
+    a[a < 0.04] = 0
+    # bleed interior colour outward into the edge band
+    out = col.copy()
+    known = core.astype(bool)
+    for _ in range(6):
+        if known.all(): break
+        acc = np.zeros_like(out); cnt = np.zeros(known.shape, np.float32)
+        for dy in (-1,0,1):
+            for dx in (-1,0,1):
+                if dy==0 and dx==0: continue
+                sh_k = np.roll(np.roll(known, dy, 0), dx, 1)
+                sh_c = np.roll(np.roll(out, dy, 0), dx, 1)
+                acc += sh_c * sh_k[...,None]; cnt += sh_k
+        grow = (~known) & (cnt > 0)
+        out[grow] = acc[grow] / cnt[grow][...,None]
+        known = known | grow
+    return out, a
+
 meta = {}
 for name,(x,y,w,h) in boxes.items():
     c = im[y-P:y+h+P, x-P:x+w+P].copy()
@@ -29,7 +73,7 @@ for name,(x,y,w,h) in boxes.items():
     keep_bg = set(np.unique(np.concatenate([lab[0],lab[-1],lab[:,0],lab[:,-1]]))) - {0}
     counts = np.bincount(lab.ravel())
     for l in range(1,len(counts)):
-        if counts[l] >= 200 and l not in keep_bg and np.nonzero(lab==l)[1].mean() > W*0.68:
+        if counts[l] >= 25 and l not in keep_bg and np.nonzero(lab==l)[1].mean() > W*0.62:
             keep_bg.add(l)
     bgmask = np.isin(lab, list(keep_bg))
     alpha = np.ones((H,W),np.float32); alpha[bgmask]=0
@@ -78,6 +122,7 @@ for name,(x,y,w,h) in boxes.items():
     cw, ch_ = ax1-ax0+1, ay1-ay0+1
     ox = (S-cw)//2 - ax0; oy = BOTTOM-ch_ - ay0
     canvas = np.zeros((S,S,4),np.uint8)
+    clean, alpha = defringe(clean, alpha)
     rgba = np.dstack([clean, alpha*255]).astype(np.uint8)
     canvas[ay0+oy:ay1+oy+1, ax0+ox:ax1+ox+1] = rgba[ay0:ay1+1, ax0:ax1+1]
     cv2.imwrite(os.path.join(OUT, f'mug-{name}.png'), canvas)

@@ -1,4 +1,5 @@
 import {
+  IconCup,
   IconFolder,
   IconGlobe,
   IconInboxBroom,
@@ -80,13 +81,13 @@ export function ChatScreen() {
     <div className="flex h-full flex-col">
       <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto px-8 pb-6 pt-6">
         {/* Greeting banner */}
-        <section className="bean-pattern relative mx-auto max-w-4xl overflow-hidden rounded-4xl border-2 border-outline bg-card p-7 shadow-pop">
+        <section className="bean-pattern relative mx-auto max-w-4xl overflow-hidden mg-card-strong rounded-4xl p-7">
           <div className="flex items-center gap-6">
             <div className="animate-float">
               <MugHelperAvatar variant={helper?.variant} state={mugState} size={chat.length ? 92 : 132} />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-extrabold uppercase tracking-wider text-accent">{greeting()} ☕</p>
+              <p className="text-sm font-extrabold uppercase tracking-wider text-accent">{greeting()} <IconCup size={20} className="-mt-1 ml-0.5 inline-block" /></p>
               <h1 className="mt-1 text-3xl font-black leading-tight">
                 I'm {helper?.name ?? "Mugsy"}. What can I brew up for you?
               </h1>
@@ -97,7 +98,7 @@ export function ChatScreen() {
                     onClick={() => switchHelper(h.id)}
                     disabled={busy}
                     className={`flex items-center gap-1.5 rounded-full border-2 py-1 pl-1 pr-3 text-sm font-bold transition ${
-                      h.id === helper?.id ? "border-espresso-900 bg-accent text-on-accent" : "border-line bg-canvas text-ink-soft hover:border-accent"
+                      h.id === helper?.id ? "border-outline bg-accent text-on-accent shadow-pop-sm" : "border-outline/30 bg-canvas text-ink-soft hover:border-outline"
                     }`}
                   >
                     <MugHelperAvatar variant={h.variant} size={26} />
@@ -126,9 +127,9 @@ export function ChatScreen() {
                     }, 0);
                   } else void send(s.prompt);
                 }}
-                className="group rounded-3xl border-2 border-line bg-card p-5 text-left shadow-soft transition hover:-translate-y-1 hover:border-outline hover:shadow-pop"
+                className="group mg-card p-5 text-left transition hover:-translate-y-1 hover:shadow-sticker-lg"
               >
-                <span className="grid h-14 w-14 place-items-center rounded-2xl border-2 border-line bg-sunken transition group-hover:bg-accent-soft">
+                <span className="mg-tile h-14 w-14 transition group-hover:-rotate-6">
                   {s.icon}
                 </span>
                 <span className="mt-4 block text-lg font-extrabold leading-snug">{s.title}</span>
@@ -144,7 +145,7 @@ export function ChatScreen() {
               case "user":
                 return (
                   <div key={c.id} className="flex justify-end animate-pop-in">
-                    <div className="max-w-[75%] whitespace-pre-wrap rounded-3xl rounded-br-lg border-2 border-espresso-900 bg-accent px-5 py-3 font-medium text-on-accent shadow-pop-sm">
+                    <div className="max-w-[75%] whitespace-pre-wrap rounded-3xl rounded-br-lg border-[3px] border-outline bg-accent px-5 py-3 font-semibold text-on-accent shadow-pop">
                       {c.text}
                     </div>
                   </div>
@@ -154,7 +155,7 @@ export function ChatScreen() {
                 return (
                   <div key={c.id} className="flex items-end gap-3 animate-pop-in">
                     <MugHelperAvatar variant={h?.variant} size={44} />
-                    <div className="max-w-[80%] rounded-3xl rounded-bl-lg border-2 border-line bg-card px-5 py-3 shadow-soft">
+                    <div className="max-w-[80%] mg-card rounded-bl-lg px-5 py-3">
                       <Markdown text={c.text} />
                     </div>
                   </div>
@@ -164,13 +165,14 @@ export function ChatScreen() {
                 return <TaskCard key={c.id} task={c} />;
               case "error":
                 return (
-                  <div key={c.id} className="ml-14 max-w-2xl rounded-3xl border-2 border-accent bg-accent-soft px-5 py-3 text-sm font-semibold">
-                    😬 {c.text}
+                  <div key={c.id} className="ml-14 flex max-w-2xl items-center gap-3 rounded-3xl border-[3px] border-outline bg-accent-soft px-4 py-3 text-sm font-semibold shadow-pop-sm">
+                    <MugHelperAvatar variant={helper?.variant} state="error" size={44} />
+                    <span>{c.text}</span>
                   </div>
                 );
               case "note":
                 return (
-                  <div key={c.id} className="ml-14 max-w-2xl whitespace-pre-wrap rounded-3xl border-2 border-dashed border-line px-5 py-3 font-mono text-xs text-ink-soft">
+                  <div key={c.id} className="ml-14 max-w-2xl whitespace-pre-wrap rounded-3xl border-[2.5px] border-dashed border-outline/40 px-5 py-3 font-mono text-xs text-ink-soft">
                     {c.text}
                   </div>
                 );
@@ -192,7 +194,7 @@ export function ChatScreen() {
           <button type="button" className="mg-btn h-[52px] shrink-0 px-3" title="New chat" onClick={newChat} disabled={busy}>
             <IconSparkle size={22} />
           </button>
-          <div className="flex min-h-[52px] flex-1 items-center rounded-3xl border-2 border-line bg-card px-4 transition focus-within:border-accent focus-within:shadow-glow">
+          <div className="flex min-h-[52px] flex-1 items-center rounded-3xl border-[2.5px] border-outline bg-card px-4 shadow-pop-sm transition focus-within:border-accent">
             <textarea
               ref={inputRef}
               rows={1}

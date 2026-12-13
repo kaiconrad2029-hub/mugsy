@@ -99,7 +99,7 @@ export function installMockApiIfNeeded() {
           emit({
             type: "assistant",
             runId,
-            text: "All done! ☕ Your Downloads has **38 items**:\n- 14 PDFs (mostly invoices — I filed one into `Receipts/` as a start)\n- 9 screenshots\n- 6 old installers you can probably delete\n\nWant me to file the rest of the invoices too?",
+            text: "All done! Your Downloads has **38 items**:\n- 14 PDFs (mostly invoices — I filed one into `Receipts/` as a start)\n- 9 screenshots\n- 6 old installers you can probably delete\n\nWant me to file the rest of the invoices too?",
           });
         emit({ type: "run-end", runId, reason: stopped ? "stopped" : "done", usage: { prompt: 4200, completion: 380 } });
         return true;

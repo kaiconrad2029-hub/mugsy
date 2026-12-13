@@ -21,7 +21,7 @@ export function TaskCard({ task }: { task: Task }) {
   const shown = live || open ? task.steps : task.steps.slice(-3);
 
   return (
-    <div className="ml-14 max-w-2xl animate-pop-in rounded-3xl border-2 border-line bg-card p-4 shadow-soft">
+    <div className="ml-14 max-w-2xl animate-pop-in mg-card p-4">
       <div className="flex items-center gap-3">
         {live ? (
           <span className="mg-badge-live">
@@ -47,7 +47,7 @@ export function TaskCard({ task }: { task: Task }) {
       </div>
 
       {live ? (
-        <div className="mt-3 h-2.5 overflow-hidden rounded-full border-2 border-line bg-sunken">
+        <div className="mt-3 h-3.5 overflow-hidden rounded-full border-2 border-outline bg-sunken">
           <div className="h-full rounded-full bg-accent transition-all duration-500" style={{ width: `${Math.max(6, pct)}%` }} />
         </div>
       ) : null}
@@ -58,11 +58,11 @@ export function TaskCard({ task }: { task: Task }) {
             <li key={s.callId} className="flex items-start gap-2.5 text-sm">
               <span className="mt-0.5 shrink-0">
                 {s.ok === undefined ? (
-                  <span className="block h-[18px] w-[18px] animate-spin rounded-full border-2 border-line border-t-accent" />
+                  <span className="block h-[18px] w-[18px] animate-spin rounded-full border-[2.5px] border-outline/30 border-t-accent" />
                 ) : s.ok ? (
                   <IconCheck size={18} />
                 ) : (
-                  <span className="grid h-[18px] w-[18px] place-items-center rounded-full bg-sunken">
+                  <span className="grid h-[18px] w-[18px] place-items-center">
                     <IconX size={12} />
                   </span>
                 )}
