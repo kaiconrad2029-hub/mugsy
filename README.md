@@ -21,8 +21,8 @@ mugsy/
 ├─ netlify.toml                  # free Netlify deploy for the website
 ├─ scripts/prepare_mugs.py      # regenerate mug PNGs from the art sheet
 ├─ .github/workflows/
-│  ├─ release.yml                # builds Win/Mac/Linux installers → GitHub Releases on tag push
-│  └─ website.yml                # deploys the website to GitHub Pages
+│  ├─ release.yml                # builds Win/Mac/Linux installers when you publish a GitHub Release
+│  └─ website.yml                # optional: deploy the website to GitHub Pages (run manually)
 ├─ packages/brand/               # shared by BOTH apps
 │  ├─ theme.css                  # Tailwind v4 theme + mug eye animations
 │  ├─ art/mug-sheet.png          # the original mug illustrations
@@ -121,18 +121,12 @@ npm run dist:dir -w @mugsy/desktop   # quick unpacked build to test, no installe
 
 ### Build all three automatically (free, with GitHub Actions)
 
-1. Push the repo to GitHub.
-2. Replace `kaiconrad2029-hub/mugsy` in `apps/website/src/config.ts` and `apps/desktop/package.json` with your repo.
-3. Tag a release:
+1. Push the repo to GitHub (`apps/website/src/config.ts` and `apps/desktop/package.json` must name your repo).
+2. On github.com open your repo → **Releases** → **Draft a new release** → **Choose a tag** → type `v0.1.0` → **Create new tag** → **Publish release**.
 
-```bash
-git tag v0.1.0
-git push origin v0.1.0
-```
+`.github/workflows/release.yml` then builds the installers on Windows, macOS and Linux (about 10–15 minutes) and attaches them to that release. The installers keep the same file names in every release, so the website's `releases/latest/download/...` buttons always get the newest version. For a new version, bump `version` in `apps/desktop/package.json` and publish a release with a new tag (`v0.1.1`, …).
 
-`.github/workflows/release.yml` then builds on Windows, macOS and Linux and uploads every installer to the GitHub Release. The installers keep the same file names in every release. That means the website's `releases/latest/download/...` buttons always point to the newest version.
-
-> **macOS note:** community builds aren't signed with a paid Apple certificate, so the first launch needs right-click → **Open**. Windows SmartScreen may also show "More info → Run anyway". If you later get signing certificates, set `CSC_LINK` / `CSC_KEY_PASSWORD` (and remove `identity: null`).
+> **macOS note:** community builds only get a free ad-hoc signature, not a paid Apple certificate, so the first launch needs right-click → **Open** (or System Settings → Privacy & Security → **Open Anyway**). Windows SmartScreen may also show "More info → Run anyway". If you later get signing certificates, set `CSC_LINK` / `CSC_KEY_PASSWORD` (and remove `identity: "-"`).
 
 ---
 
@@ -142,7 +136,7 @@ The website is a static Vite build with `base: "./"`, so it works on any of thes
 
 | Host | How |
 | --- | --- |
-| **GitHub Pages** | Repo Settings → Pages → Source: *GitHub Actions*. `.github/workflows/website.yml` deploys on every push to `main`. |
+| **GitHub Pages** | Repo Settings → Pages → Source: *GitHub Actions*, then run the *Deploy website to GitHub Pages* workflow from the Actions tab. |
 | **Vercel** | Import the repo and set **Root Directory** to `apps/website`. `vercel.json` handles the rest. |
 | **Netlify** | Import the repo. `netlify.toml` at the root sets the build command and publish folder. |
 
