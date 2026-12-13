@@ -1,139 +1,49 @@
-import { IconBean, IconCheck, IconEnvelope, IconInboxBroom, MugHelperAvatar } from "@mugsy/brand";
-import type { EmailSettings } from "@shared/types";
-import { useEffect, useState } from "react";
+import { IconBean, IconCheck, IconEnvelope, IconInboxBroom, IconLock, MugHelperAvatar } from "@mugsy/brand";
+import type { EmailProviderInfo, EmailSettings, TestResult } from "@shared/types";
+import { useState, type ReactNode } from "react";
 import { Field, Notice, PageHeader, Panel } from "../components/ui";
 import { useStore } from "../lib/store";
 
-const PRESET_LABEL: Record<string, string> = {
-  gmail: "Gmail",
-  outlook: "Outlook",
-  yahoo: "Yahoo",
-  icloud: "iCloud",
-  fastmail: "Fastmail",
-  custom: "Other (IMAP)",
-};
+const cleanErr = (e: unknown) =>
+  e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "") : String(e);
 
-const HELP: Record<string, string> = {
-  gmail: "Turn on 2-Step Verification, then visit myaccount.google.com/apppasswords and create an app password named “Mugsy”.",
-  yahoo: "Yahoo Account Security → Generate app password.",
-  icloud: "appleid.apple.com → Sign-In and Security → App-Specific Passwords.",
-  fastmail: "Settings → Privacy & Security → Integrations → New app password (IMAP + SMTP).",
-  outlook: "Some Microsoft accounts no longer allow app passwords for IMAP. If the test fails, your account may need OAuth, which this free build doesn't use.",
-  custom: "Use the IMAP/SMTP settings and app password your provider gives you.",
-};
-
-type Presets = Record<string, Omit<EmailSettings, "user" | "preset">>;
-
+/**
+ * Three-step email hookup:
+ *  1. type your address → we work out the provider (by domain, then by its mail servers)
+ *  2. one button opens that provider's exact "app password" page in your normal browser
+ *  3. paste the password → we connect and test right away. No server settings to fill in.
+ */
 export function EmailScreen() {
-  const { settings, setSettings } = useStore();
-  const [presets, setPresets] = useState<Presets>({});
-  const [cfg, setCfg] = useState<EmailSettings | null>(null);
-  const [password, setPassword] = useState("");
-  const [status, setStatus] = useState<{ ok: boolean; message: string } | null>(null);
-  const [busy, setBusy] = useState(false);
+  const settings = useStore((s) => s.settings);
+  const setSettings = useStore((s) => s.setSettings);
+  const connected = Boolean(settings?.email.user && settings?.hasEmailPassword);
+  const [editing, setEditing] = useState(!connected);
 
-  useEffect(() => {
-    void window.mugsy.settings.emailPresets().then(setPresets);
-  }, []);
-  useEffect(() => {
-    if (settings && !cfg) setCfg(settings.email);
-  }, [settings, cfg]);
-
-  if (!settings || !cfg) return null;
-
-  const pick = (preset: string) => setCfg({ ...cfg, preset, ...(presets[preset] ?? {}) });
-
-  const save = async () => {
-    setBusy(true);
-    setStatus(null);
-    try {
-      let next = await window.mugsy.settings.update({ email: cfg });
-      if (password) next = await window.mugsy.secrets.set("emailPassword", password);
-      setSettings(next);
-      setPassword("");
-      setStatus(await window.mugsy.email.test());
-    } catch (e) {
-      setStatus({ ok: false, message: e instanceof Error ? e.message : String(e) });
-    }
-    setBusy(false);
-  };
+  if (!settings) return null;
 
   return (
     <div className="mx-auto max-w-4xl px-8 py-8">
-      <PageHeader title="Email Setup" subtitle="Free IMAP + SMTP with an app password. No cloud service, no OAuth app, no fees." />
-
+      <PageHeader title="Email" subtitle="Let your helpers read, sort and tidy your inbox. Takes about a minute." />
       <div className="space-y-6">
-        <Panel title="Your mail provider" icon={<IconEnvelope size={28} />}>
-          <div className="flex flex-wrap gap-2">
-            {[...Object.keys(presets), "custom"].map((p) => (
-              <button
-                key={p}
-                onClick={() => (p === "custom" ? setCfg({ ...cfg, preset: "custom" }) : pick(p))}
-                className={`rounded-2xl border-2 px-4 py-2 font-bold transition ${
-                  cfg.preset === p ? "border-outline bg-accent text-on-accent shadow-pop-sm" : "border-line bg-card hover:border-accent"
-                }`}
-              >
-                {PRESET_LABEL[p] ?? p}
-              </button>
-            ))}
-          </div>
-          <div className="mt-4">
-            <Notice>
-              <span className="flex items-start gap-2.5">
-                <IconBean size={22} className="shrink-0" />
-                <span>{HELP[cfg.preset] ?? HELP.custom}</span>
-              </span>
-            </Notice>
-          </div>
-
-          <div className="mt-5 grid grid-cols-2 gap-4">
-            <Field label="Email address">
-              <input className="mg-input" type="email" value={cfg.user} placeholder="you@gmail.com" onChange={(e) => setCfg({ ...cfg, user: e.target.value })} />
-            </Field>
-            <Field label="App password" hint={settings.hasEmailPassword ? "Saved in your OS vault. Type a new one to replace it." : "Stored encrypted in your OS vault — never shown to the AI."}>
-              <input
-                className="mg-input"
-                type="password"
-                autoComplete="new-password"
-                placeholder={settings.hasEmailPassword ? "••••••••••••  (saved)" : "xxxx xxxx xxxx xxxx"}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </Field>
-          </div>
-
-          <details className="mt-5 mg-row p-4" open={cfg.preset === "custom"}>
-            <summary className="cursor-pointer font-bold">Server settings</summary>
-            <div className="mt-4 grid grid-cols-[1fr_110px_auto] items-end gap-3">
-              <Field label="IMAP host">
-                <input className="mg-input font-mono text-sm" value={cfg.imapHost} onChange={(e) => setCfg({ ...cfg, imapHost: e.target.value })} />
-              </Field>
-              <Field label="Port">
-                <input className="mg-input font-mono text-sm" type="number" value={cfg.imapPort} onChange={(e) => setCfg({ ...cfg, imapPort: Number(e.target.value) })} />
-              </Field>
-              <label className="mb-3 flex items-center gap-2 text-sm font-bold">
-                <input type="checkbox" checked={cfg.imapSecure} onChange={(e) => setCfg({ ...cfg, imapSecure: e.target.checked })} className="accent-[#D96B27]" /> TLS
-              </label>
-              <Field label="SMTP host">
-                <input className="mg-input font-mono text-sm" value={cfg.smtpHost} onChange={(e) => setCfg({ ...cfg, smtpHost: e.target.value })} />
-              </Field>
-              <Field label="Port">
-                <input className="mg-input font-mono text-sm" type="number" value={cfg.smtpPort} onChange={(e) => setCfg({ ...cfg, smtpPort: Number(e.target.value) })} />
-              </Field>
-              <label className="mb-3 flex items-center gap-2 text-sm font-bold">
-                <input type="checkbox" checked={cfg.smtpSecure} onChange={(e) => setCfg({ ...cfg, smtpSecure: e.target.checked })} className="accent-[#D96B27]" /> TLS
-              </label>
-            </div>
-            <p className="mg-hint mt-2">Port 465 uses TLS directly; port 587 upgrades with STARTTLS (leave TLS unchecked).</p>
-          </details>
-
-          <div className="mt-5 flex items-center gap-3">
-            <button className="mg-btn-primary" onClick={save} disabled={busy || !cfg.user || (!password && !settings.hasEmailPassword)}>
-              {busy ? "Connecting…" : "Save & test connection"}
-            </button>
-            {status ? <Notice tone={status.ok ? "ok" : "warn"}>{status.message}</Notice> : null}
-          </div>
-        </Panel>
+        {connected && !editing ? (
+          <Connected
+            address={settings.email.user}
+            onChange={() => setEditing(true)}
+            onDisconnect={async () => {
+              setSettings(await window.mugsy.email.disconnect());
+              setEditing(true);
+            }}
+          />
+        ) : (
+          <Wizard
+            initial={settings.email.user}
+            onDone={(s) => {
+              setSettings(s);
+              setEditing(false);
+            }}
+            onCancel={connected ? () => setEditing(false) : undefined}
+          />
+        )}
 
         <Panel title="What your inbox helper can do" icon={<IconInboxBroom size={28} />}>
           <div className="flex items-center gap-6">
@@ -156,5 +66,287 @@ export function EmailScreen() {
         </Panel>
       </div>
     </div>
+  );
+}
+
+function Connected({ address, onChange, onDisconnect }: { address: string; onChange: () => void; onDisconnect: () => void }) {
+  const [status, setStatus] = useState<TestResult | null>(null);
+  const [busy, setBusy] = useState(false);
+  return (
+    <Panel title="Your inbox is connected" icon={<IconEnvelope size={28} />}>
+      <div className="flex items-center gap-4">
+        <MugHelperAvatar variant="classic-cream" state="happy" size={72} />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-lg font-extrabold">{address}</p>
+          <p className="text-sm text-ink-soft">The app password is locked in your computer's vault. The AI never sees it.</p>
+        </div>
+      </div>
+      <div className="mt-5 flex flex-wrap items-center gap-2">
+        <button
+          className="mg-btn"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            setStatus(await window.mugsy.email.test());
+            setBusy(false);
+          }}
+        >
+          {busy ? "Checking…" : "Check connection"}
+        </button>
+        <button className="mg-btn" onClick={onChange}>
+          Use a different address
+        </button>
+        <button className="mg-btn-ghost" onClick={onDisconnect}>
+          Disconnect
+        </button>
+      </div>
+      {status ? (
+        <div className="mt-4">
+          <Notice tone={status.ok ? "ok" : "warn"}>{status.message}</Notice>
+        </div>
+      ) : null}
+    </Panel>
+  );
+}
+
+function Wizard({
+  initial,
+  onDone,
+  onCancel,
+}: {
+  initial: string;
+  onDone: (s: Awaited<ReturnType<typeof window.mugsy.email.disconnect>>) => void;
+  onCancel?: () => void;
+}) {
+  const [address, setAddress] = useState(initial);
+  const [provider, setProvider] = useState<EmailProviderInfo | null>(null);
+  const [password, setPassword] = useState("");
+  const [servers, setServers] = useState<Omit<EmailSettings, "user" | "preset"> | null>(null);
+  const [opened, setOpened] = useState(false);
+  const [busy, setBusy] = useState<"" | "detect" | "connect">("");
+  const [error, setError] = useState("");
+
+  const validAddress = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address.trim());
+
+  const detect = async () => {
+    if (!validAddress) return;
+    setBusy("detect");
+    setError("");
+    try {
+      const p = await window.mugsy.email.detect(address.trim());
+      setProvider(p);
+      setServers(p.servers);
+      setOpened(false);
+    } catch (e) {
+      setError(cleanErr(e));
+    }
+    setBusy("");
+  };
+
+  const connect = async () => {
+    if (!provider || !password.trim()) return;
+    setBusy("connect");
+    setError("");
+    try {
+      const r = await window.mugsy.email.connect(address.trim(), password, provider.detectedBy === "guess" || servers !== provider.servers ? servers ?? undefined : undefined);
+      if (r.ok) {
+        setPassword("");
+        onDone(r.settings);
+      } else setError(r.message);
+    } catch (e) {
+      setError(cleanErr(e));
+    }
+    setBusy("");
+  };
+
+  const open = (url?: string) => {
+    if (!url) return;
+    void window.mugsy.os.openExternal(url);
+    setOpened(true);
+  };
+
+  return (
+    <Panel
+      title="Connect your email"
+      subtitle="No server settings, no sign-up. Mugsy talks to your mailbox directly from this computer."
+      icon={<IconEnvelope size={28} />}
+      actions={
+        onCancel ? (
+          <button className="mg-btn-ghost text-sm" onClick={onCancel}>
+            Cancel
+          </button>
+        ) : undefined
+      }
+    >
+      {/* Step 1 */}
+      <Step n={1} title="What's your email address?" done={Boolean(provider)}>
+        <form
+          className="flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void detect();
+          }}
+        >
+          <input
+            className="mg-input flex-1"
+            type="email"
+            autoFocus
+            value={address}
+            placeholder="you@gmail.com"
+            onChange={(e) => {
+              setAddress(e.target.value);
+              if (provider) setProvider(null);
+            }}
+          />
+          <button className="mg-btn-primary" type="submit" disabled={!validAddress || busy === "detect"}>
+            {busy === "detect" ? "Looking it up…" : "Next"}
+          </button>
+        </form>
+      </Step>
+
+      {provider ? (
+        provider.supported ? (
+          <>
+            {/* Step 2 */}
+            <Step n={2} title={`Get a ${provider.name} app password`} done={opened}>
+              <p className="mb-3 text-sm text-ink-soft">
+                An app password is a separate password just for Mugsy. Your real password stays private, and you can cancel it any time from your{" "}
+                {provider.name} account.
+              </p>
+              <ol className="mb-4 space-y-1.5 text-sm">
+                {provider.steps.map((s, i) => (
+                  <li key={i} className="flex gap-2.5">
+                    <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full border-2 border-outline bg-tile text-[11px] font-black">{i + 1}</span>
+                    <span>{s}</span>
+                  </li>
+                ))}
+              </ol>
+              <div className="flex flex-wrap gap-2">
+                {provider.appPasswordUrl ? (
+                  <button className="mg-btn-primary" onClick={() => open(provider.appPasswordUrl)}>
+                    Open the app password page
+                  </button>
+                ) : null}
+                {provider.twoStepUrl ? (
+                  <button className="mg-btn" onClick={() => open(provider.twoStepUrl)}>
+                    Turn on 2-Step Verification first
+                  </button>
+                ) : null}
+              </div>
+              {provider.note ? (
+                <div className="mt-3">
+                  <Notice>
+                    <span className="flex items-start gap-2.5">
+                      <IconBean size={20} className="shrink-0" /> {provider.note}
+                    </span>
+                  </Notice>
+                </div>
+              ) : null}
+            </Step>
+
+            {/* Step 3 */}
+            <Step n={3} title="Paste it here" last>
+              <form
+                className="flex gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void connect();
+                }}
+              >
+                <input
+                  className="mg-input flex-1 font-mono"
+                  type="password"
+                  autoComplete="new-password"
+                  placeholder="xxxx xxxx xxxx xxxx"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+                <button className="mg-btn-primary" type="submit" disabled={!password.trim() || busy === "connect"}>
+                  {busy === "connect" ? "Connecting…" : "Connect"}
+                </button>
+              </form>
+              <p className="mg-hint mt-1.5 flex items-center gap-1.5">
+                <IconLock size={16} /> Saved in your computer's encrypted vault. Spaces are fine — we remove them.
+              </p>
+
+              {servers ? (
+                <details className="mg-row mt-4 p-4" open={provider.detectedBy === "guess"}>
+                  <summary className="cursor-pointer text-sm font-bold">
+                    {provider.detectedBy === "guess" ? "Check your mail server settings" : "Advanced: server settings"}
+                  </summary>
+                  <ServerFields value={servers} onChange={setServers} />
+                </details>
+              ) : null}
+            </Step>
+          </>
+        ) : (
+          <div className="mt-2">
+            <Notice tone="warn">
+              <p className="font-extrabold">{provider.name} doesn't allow this kind of connection</p>
+              <p className="mt-1">{provider.note}</p>
+            </Notice>
+          </div>
+        )
+      ) : null}
+
+      {error ? (
+        <div className="mt-4">
+          <Notice tone="warn">{error}</Notice>
+        </div>
+      ) : null}
+    </Panel>
+  );
+}
+
+function Step({ n, title, done, last, children }: { n: number; title: string; done?: boolean; last?: boolean; children: ReactNode }) {
+  return (
+    <div className="relative flex gap-4 pb-6">
+      {!last ? <span className="absolute bottom-0 left-[17px] top-10 w-[3px] rounded bg-outline/20" /> : null}
+      <span
+        className={`grid h-9 w-9 shrink-0 place-items-center rounded-full border-[3px] border-outline font-black ${
+          done ? "bg-accent text-on-accent" : "bg-tile"
+        }`}
+      >
+        {done ? <IconCheck size={18} /> : n}
+      </span>
+      <div className="min-w-0 flex-1 pt-1">
+        <p className="mb-2.5 font-extrabold">{title}</p>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function ServerFields({
+  value: cfg,
+  onChange,
+}: {
+  value: Omit<EmailSettings, "user" | "preset">;
+  onChange: (v: Omit<EmailSettings, "user" | "preset">) => void;
+}) {
+  return (
+    <>
+      <div className="mt-4 grid grid-cols-[1fr_110px_auto] items-end gap-3">
+        <Field label="Incoming (IMAP) server">
+          <input className="mg-input font-mono text-sm" value={cfg.imapHost} onChange={(e) => onChange({ ...cfg, imapHost: e.target.value })} />
+        </Field>
+        <Field label="Port">
+          <input className="mg-input font-mono text-sm" type="number" value={cfg.imapPort} onChange={(e) => onChange({ ...cfg, imapPort: Number(e.target.value) })} />
+        </Field>
+        <label className="mb-3 flex items-center gap-2 text-sm font-bold">
+          <input type="checkbox" checked={cfg.imapSecure} onChange={(e) => onChange({ ...cfg, imapSecure: e.target.checked })} className="accent-[#D96B27]" /> TLS
+        </label>
+        <Field label="Outgoing (SMTP) server">
+          <input className="mg-input font-mono text-sm" value={cfg.smtpHost} onChange={(e) => onChange({ ...cfg, smtpHost: e.target.value })} />
+        </Field>
+        <Field label="Port">
+          <input className="mg-input font-mono text-sm" type="number" value={cfg.smtpPort} onChange={(e) => onChange({ ...cfg, smtpPort: Number(e.target.value) })} />
+        </Field>
+        <label className="mb-3 flex items-center gap-2 text-sm font-bold">
+          <input type="checkbox" checked={cfg.smtpSecure} onChange={(e) => onChange({ ...cfg, smtpSecure: e.target.checked })} className="accent-[#D96B27]" /> TLS
+        </label>
+      </div>
+      <p className="mg-hint mt-2">Port 465 uses TLS directly; port 587 upgrades with STARTTLS (leave TLS unchecked).</p>
+    </>
   );
 }

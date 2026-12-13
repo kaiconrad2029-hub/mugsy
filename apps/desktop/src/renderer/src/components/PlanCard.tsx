@@ -1,24 +1,20 @@
 import { IconEye } from "@mugsy/brand";
 import { useState } from "react";
-import { useStore } from "../lib/store";
+import type { ChatSnapshot } from "@shared/types";
 
 /** Dry-Run Preview: review queued moves/deletions, then apply or discard. */
-export function PlanCard() {
-  const { plan, clearPlan, pushNote, run } = useStore();
+export function PlanCard({ chat }: { chat: ChatSnapshot }) {
   const [busy, setBusy] = useState(false);
-  if (!plan.length || run.state !== "idle") return null;
+  const plan = chat.plan;
+  if (!plan.length || chat.run.phase !== "idle") return null;
 
   const apply = async () => {
     setBusy(true);
-    const results = await window.mugsy.agent.applyPlan();
-    clearPlan();
-    pushNote(`Applied the plan:\n${results.join("\n")}`);
+    await window.mugsy.agent.applyPlan(chat.meta.id);
     setBusy(false);
   };
   const discard = async () => {
-    await window.mugsy.agent.discardPlan();
-    clearPlan();
-    pushNote("Discarded the dry-run plan. Nothing was changed.");
+    await window.mugsy.agent.discardPlan(chat.meta.id);
   };
 
   return (

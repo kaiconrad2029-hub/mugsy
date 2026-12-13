@@ -1,6 +1,7 @@
 import {
   IconBean,
   IconBrowser,
+  IconMugs,
   IconTaste,
   IconFolder,
   IconGear,
@@ -12,13 +13,14 @@ import {
   IconSun,
   IconTrash,
 } from "@mugsy/brand";
-import { DEFAULT_MODELS, type BrowserChannel, type Settings, type ThemeMode } from "@shared/types";
+import { DEFAULT_MODELS, type Settings, type ThemeMode } from "@shared/types";
 import { useState } from "react";
 import { Field, Notice, PageHeader, Panel, Segmented, Toggle } from "../components/ui";
 import { useStore } from "../lib/store";
 
 export function SettingsScreen() {
-  const { settings, setSettings } = useStore();
+  const settings = useStore((s) => s.settings);
+  const setSettings = useStore((s) => s.setSettings);
   const [key, setKey] = useState("");
   const [showKey, setShowKey] = useState(false);
   const [groq, setGroq] = useState<{ ok: boolean; message: string } | null>(null);
@@ -178,6 +180,22 @@ export function SettingsScreen() {
               />
               <span className="w-10 rounded-xl border-2 border-outline bg-tile py-1 text-center font-mono font-bold">{settings.maxSteps}</span>
             </div>
+            <div className="flex items-center gap-4 p-3">
+              <IconMugs size={30} />
+              <div className="flex-1">
+                <span className="block font-bold">Helpers working at once</span>
+                <span className="mg-hint text-sm">Extra tasks wait in line until a slot frees up. Fewer = gentler on Groq's free limits.</span>
+              </div>
+              <input
+                type="range"
+                min={1}
+                max={6}
+                value={settings.maxParallel}
+                onChange={(e) => patch({ maxParallel: Number(e.target.value) })}
+                className="w-40 accent-[#D96B27]"
+              />
+              <span className="w-10 rounded-xl border-2 border-outline bg-tile py-1 text-center font-mono font-bold">{settings.maxParallel}</span>
+            </div>
           </div>
 
           <div className="mt-4 mg-row p-4">
@@ -208,25 +226,15 @@ export function SettingsScreen() {
         </Panel>
 
         {/* ---------------- Browser ---------------- */}
-        <Panel title="Web browsing" subtitle="Playwright drives a separate Mugsy browser profile — your own browser is never touched." icon={<IconBrowser size={30} />}>
-          <div className="grid grid-cols-2 gap-4">
-            <Field label="Browser engine" hint="Auto tries Chrome, then Edge, then Playwright's Chromium.">
-              <select className="mg-input" value={settings.browserChannel} onChange={(e) => patch({ browserChannel: e.target.value as BrowserChannel })}>
-                <option value="auto">Auto (recommended)</option>
-                <option value="chrome">Google Chrome</option>
-                <option value="msedge">Microsoft Edge</option>
-                <option value="chromium">Playwright Chromium</option>
-              </select>
-            </Field>
-            <div className="pt-6">
-              <Toggle
-                label="Hide the browser window"
-                hint="Headless. Leave off so you can watch and step in for 2FA."
-                checked={settings.browserHeadless}
-                onChange={(v) => patch({ browserHeadless: v })}
-              />
-            </div>
-          </div>
+        <Panel
+          title="Web browsing"
+          subtitle="Each chat gets its own tab inside Mugsy (the Web panel on the right). It's a separate profile — your own browser is never touched."
+          icon={<IconBrowser size={30} />}
+        >
+          <p className="text-sm text-ink-soft">
+            Pages keep loading while you're in another chat or Mugsy is minimized. Downloads and site permission pop-ups (camera, location…) are blocked.
+            When a site asks for a 2FA code or a CAPTCHA, the helper pauses and shows you the page so you can finish that step yourself.
+          </p>
         </Panel>
       </div>
     </div>

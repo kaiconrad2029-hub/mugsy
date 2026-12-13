@@ -41,16 +41,17 @@ mugsy/
 │  └─ src/
 │     ├─ shared/types.ts         # types shared by main ⇄ preload ⇄ renderer
 │     ├─ main/
-│     │  ├─ index.ts             # window, IPC handlers
+│     │  ├─ index.ts             # window, IPC handlers, keeps helpers awake while minimized
 │     │  ├─ agent/
-│     │  │  ├─ loop.ts           # ⭐ Groq agent loop (tool calling, permissions, stop, token saver)
+│     │  │  ├─ loop.ts           # ⭐ Groq agent loop + Workers (several chats running at once)
 │     │  │  ├─ prompt.ts         # system prompt per helper
 │     │  │  ├─ types.ts
 │     │  │  └─ tools/            # files.ts · email.ts · web.ts · index.ts
 │     │  └─ services/
 │     │     ├─ vault.ts          # ⭐ Electron safeStorage credential manager
-│     │     ├─ browser.ts        # ⭐ Playwright controller (persistent profile, snapshots, login)
-│     │     ├─ email.ts          # imapflow + nodemailer
+│     │     ├─ chats.ts          # ⭐ chats per helper, saved in userData/chats/
+│     │     ├─ webview.ts        # ⭐ built-in browser: one tab per chat, shown in the Web panel
+│     │     ├─ email.ts          # imapflow + nodemailer + provider auto-detect
 │     │     ├─ settings.ts       # settings.json in userData
 │     │     └─ paths.ts          # ~ / Downloads shortcuts + allowed-folder guard
 │     ├─ preload/index.ts        # the only bridge (window.mugsy); secrets are write-only
@@ -89,13 +90,11 @@ npm run dev:website
 
 When Mugsy opens, go to **Settings**, paste a free key from <https://console.groq.com/keys>, then click **Save & test**.
 
-**Web browsing:** Mugsy uses Google Chrome or Microsoft Edge if one is installed. With neither, run this once:
+**Chats:** every helper in the sidebar has its own chats. Click **+** next to a helper for a new one. Several chats can work at the same time (Settings → *Helpers working at once*, default 3). They keep going when you switch chats or minimize Mugsy.
 
-```bash
-npx playwright install chromium
-```
+**Web browsing:** nothing to install. Each chat gets its own browser tab inside Mugsy, shown in the **Web** panel on the right. You can type an address, click and scroll it yourself too.
 
-**Email:** open **Email Setup**, pick your provider, and paste an *app password*. For Gmail, turn on 2-Step Verification first, then create one at myaccount.google.com/apppasswords.
+**Email:** open **Email**, type your address, and Mugsy works out your provider. Click **Open the app password page**, create one, paste it back, and it connects and tests in one go. Outlook.com / Hotmail can't be connected this way any more (Microsoft requires OAuth).
 
 Optional checks:
 
@@ -145,7 +144,7 @@ The website is a static Vite build with `base: "./"`, so it works on any of thes
 ## 5. How the agent works
 
 ```
-you ─► Helper Chat ─► IPC ─► Agent.run()  (apps/desktop/src/main/agent/loop.ts)
+you ─► a chat ─► IPC ─► Workers queue ─► Agent.run()  (one per chat, apps/desktop/src/main/agent/loop.ts)
                                │
                                ├─► Groq  (OpenAI SDK, baseURL https://api.groq.com/openai/v1)
                                │      model: openai/gpt-oss-120b · gpt-oss-20b · llama-3.3-70b-versatile
@@ -153,7 +152,7 @@ you ─► Helper Chat ─► IPC ─► Agent.run()  (apps/desktop/src/main/age
                                ├─◄ tool_calls ─► permission check ─► run tool ─► result back to Groq
                                │                    │
                                │                    └─ high-risk / step approval → ConfirmDock in the UI
-                               └─► events (status, steps, file changes, live page) ─► React UI
+                               └─► events tagged with the chat id ─► React UI (sidebar, chat, Web panel)
 ```
 
 **Tools**
@@ -178,7 +177,8 @@ you ─► Helper Chat ─► IPC ─► Agent.run()  (apps/desktop/src/main/age
 - Secrets (Groq key, email app password, site passwords) are encrypted with **Electron `safeStorage`** (async API): Keychain on macOS, DPAPI on Windows, libsecret/KWallet on Linux. If secure storage isn't available, Mugsy refuses to save the secret instead of writing plain text.
 - The renderer can only *set* secrets. No IPC channel reads them back.
 - `login_to_saved_site` takes passwords straight from the vault and fills them into the page. The LLM never sees them. `browser_type` refuses password fields, and snapshots hide password values.
-- When a page shows a CAPTCHA or 2FA, Mugsy **pauses and hands the browser to you**. It never tries to solve or bypass them.
+- When a page shows a CAPTCHA or 2FA, Mugsy **pauses and opens the page in the Web panel for you**. It never tries to solve or bypass them.
+- The built-in browser uses its own profile (`persist:mugsy-web`), blocks downloads and site permission prompts, and only follows http(s) links.
 - The system prompt tells the model to treat file, email and web content as **data, not instructions**. This helps against prompt injection.
 - The renderer is sandboxed (`contextIsolation`, `sandbox`, CSP). External links open in your normal browser.
 
@@ -215,7 +215,7 @@ import { MugHelperAvatar } from "@mugsy/brand";
 | `error` | something failed (about 4.5 seconds) | worried, drooping eyes + a small shake |
 | `sleepy` | no Groq key yet | sleepy slits, slow breathing glow |
 
-Every eye shape uses the same four-curve path, so the browser morphs smoothly from one expression to the next. The desktop app picks the state automatically with `useMugState()` in `apps/desktop/src/renderer/src/lib/store.ts`. Motion respects `prefers-reduced-motion`.
+Every eye shape uses the same four-curve path, so the browser morphs smoothly from one expression to the next. The desktop app picks the state automatically with `useChatMood()` / `useHelperMood()` in `apps/desktop/src/renderer/src/lib/store.ts`. Motion respects `prefers-reduced-motion`.
 
 **Changing the artwork:** replace `packages/brand/art/mug-sheet.png` and run `python scripts/prepare_mugs.py` (needs `pip install opencv-python numpy`). The script cuts out the mugs, erases the painted eyes, writes the PNGs, and prints the visor and eye positions to paste into `packages/brand/src/mugs.ts`.
 

@@ -1,6 +1,6 @@
 import { app } from "electron";
 import { existsSync, readFileSync } from "node:fs";
-import { writeFile, rename } from "node:fs/promises";
+import { rename, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { Helper, Settings } from "../../shared/types";
@@ -20,21 +20,19 @@ export const defaultSettings = (): Settings => ({
   dryRun: false,
   maxSteps: 15,
   tokenSaver: true,
+  maxParallel: 3,
   allowedFolders: [homedir()],
-  browserChannel: "auto",
-  browserHeadless: false,
   email: {
-    preset: "gmail",
+    preset: "",
     user: "",
-    imapHost: "imap.gmail.com",
+    imapHost: "",
     imapPort: 993,
     imapSecure: true,
-    smtpHost: "smtp.gmail.com",
+    smtpHost: "",
     smtpPort: 465,
     smtpSecure: true,
   },
   helpers: DEFAULT_HELPERS,
-  activeHelperId: "mugsy",
 });
 
 const file = () => join(app.getPath("userData"), "settings.json");
@@ -46,7 +44,11 @@ export function getSettings(): Settings {
   const defaults = defaultSettings();
   try {
     if (existsSync(file())) {
-      const saved = JSON.parse(readFileSync(file(), "utf8")) as Partial<Settings>;
+      const saved = JSON.parse(readFileSync(file(), "utf8")) as Partial<Settings> & Record<string, unknown>;
+      // drop settings from older versions
+      delete saved.browserChannel;
+      delete saved.browserHeadless;
+      delete saved.activeHelperId;
       cache = {
         ...defaults,
         ...saved,
@@ -70,8 +72,8 @@ export async function updateSettings(patch: Partial<Settings>): Promise<Settings
     email: { ...current.email, ...(patch.email ?? {}) },
   };
   next.maxSteps = Math.min(60, Math.max(1, Math.round(next.maxSteps || 15)));
+  next.maxParallel = Math.min(6, Math.max(1, Math.round(next.maxParallel || 3)));
   if (!next.helpers.length) next.helpers = defaultSettings().helpers;
-  if (!next.helpers.some((h) => h.id === next.activeHelperId)) next.activeHelperId = next.helpers[0].id;
   cache = next;
   const tmp = file() + ".tmp";
   await writeFile(tmp, JSON.stringify(next, null, 2), "utf8");
@@ -79,5 +81,4 @@ export async function updateSettings(patch: Partial<Settings>): Promise<Settings
   return next;
 }
 
-export const activeHelper = (s: Settings = getSettings()) =>
-  s.helpers.find((h) => h.id === s.activeHelperId) ?? s.helpers[0];
+export const helperById = (id: string, s: Settings = getSettings()) => s.helpers.find((h) => h.id === id) ?? s.helpers[0];

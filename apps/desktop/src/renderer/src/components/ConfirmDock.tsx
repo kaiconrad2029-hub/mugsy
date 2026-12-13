@@ -1,5 +1,6 @@
 import { IconBrowser, IconShield, MugHelperAvatar } from "@mugsy/brand";
-import { activeHelperOf, useStore } from "../lib/store";
+import type { ChatSnapshot } from "@shared/types";
+import { helperOf, useStore } from "../lib/store";
 
 /**
  * Floating card for the (rare) moments Mugsy needs the user:
@@ -7,13 +8,15 @@ import { activeHelperOf, useStore } from "../lib/store";
  *  - every write step when Autonomous Mode is OFF
  *  - human-only steps (2FA / CAPTCHA) in the browser
  */
-export function ConfirmDock() {
-  const { confirmations, settings } = useStore();
-  const helper = activeHelperOf(settings);
+export function ConfirmDock({ chat }: { chat: ChatSnapshot }) {
+  const settings = useStore((s) => s.settings);
+  const setDrawer = useStore((s) => s.setDrawer);
+  const helper = helperOf(settings, chat.meta.helperId);
+  const confirmations = chat.confirmations;
   const c = confirmations[0];
   if (!c) return null;
 
-  const respond = (ok: boolean) => window.mugsy.agent.respond(c.id, ok);
+  const respond = (ok: boolean) => window.mugsy.agent.respond(chat.meta.id, c.id, ok);
   const high = c.kind === "high-risk";
 
   return (
@@ -54,6 +57,11 @@ export function ConfirmDock() {
               <button className="mg-btn" onClick={() => respond(false)}>
                 {c.kind === "human" ? "Cancel task" : "No, skip it"}
               </button>
+              {c.kind === "human" ? (
+                <button className="mg-btn-ghost text-sm" onClick={() => setDrawer({ open: true, tab: "web" })}>
+                  Show the page
+                </button>
+              ) : null}
               {confirmations.length > 1 ? <span className="mg-hint">+{confirmations.length - 1} more waiting</span> : null}
             </div>
             {high ? (

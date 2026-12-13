@@ -289,7 +289,7 @@ export function AppPreview() {
                     </div>
                   ))}
                 </div>
-                <p className="pt-2 text-xs text-ink-soft">Mugsy uses its own separate browser profile and reads compact page snapshots to save tokens.</p>
+                <p className="pt-2 text-xs text-ink-soft">Each chat gets its own browser tab inside Mugsy, and reads compact page snapshots to save tokens.</p>
               </div>
             </div>
           ) : null}

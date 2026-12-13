@@ -1,9 +1,10 @@
-import { IconBrowser, IconCheck, IconCup, IconFolder, IconGlobe, IconSparkle, IconX } from "@mugsy/brand";
-import { useState } from "react";
+import { IconCheck, IconCup, IconFolder, IconGlobe, IconSparkle, IconX, MugHelperAvatar } from "@mugsy/brand";
+import type { ActivityEntry, ChatMeta } from "@shared/types";
+import type { ReactNode } from "react";
 import { PageHeader } from "../components/ui";
-import { useStore, type ActivityEntry } from "../lib/store";
+import { helperOf, useStore } from "../lib/store";
 
-const ICON: Record<ActivityEntry["icon"], React.ReactNode> = {
+const ICON: Record<ActivityEntry["icon"], ReactNode> = {
   tool: <IconSparkle size={20} />,
   ok: <IconCheck size={20} />,
   fail: <IconX size={16} />,
@@ -12,99 +13,78 @@ const ICON: Record<ActivityEntry["icon"], React.ReactNode> = {
   info: <IconCup size={20} />,
 };
 
-export function ActivityScreen() {
-  const { browser, activity } = useStore();
-  const [url, setUrl] = useState("");
-  const [err, setErr] = useState("");
+const PHASE: Record<ChatMeta["phase"], string> = {
+  idle: "Idle",
+  queued: "In line",
+  thinking: "Thinking",
+  working: "Working",
+  waiting: "Needs you",
+};
 
-  const open = async (u?: string) => {
-    setErr("");
-    try {
-      await window.mugsy.browser.open(u);
-    } catch (e) {
-      setErr(e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "") : String(e));
-    }
-  };
+export function ActivityScreen() {
+  const metas = useStore((s) => s.metas);
+  const activity = useStore((s) => s.activity);
+  const settings = useStore((s) => s.settings);
+  const openChat = useStore((s) => s.openChat);
+  const live = metas.filter((m) => m.phase !== "idle" || m.needsYou);
+  const titleOf = (id: string) => metas.find((m) => m.id === id)?.title ?? "Deleted chat";
 
   return (
     <div className="mx-auto max-w-6xl px-8 py-8">
       <PageHeader
-        title="Live Browser & Activity"
-        subtitle="Mugsy browses in its own separate browser profile. Watch it here, or jump in any time."
+        title="Activity"
+        subtitle="Everything your helpers are doing, across every chat. They keep going while Mugsy is minimized."
         right={
-          browser.open ? (
+          live.length ? (
             <span className="mg-badge-live">
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" /> Browser live
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" /> {live.length} working · up to {settings?.maxParallel} at once
             </span>
           ) : null
         }
       />
 
-      <div className="grid grid-cols-[1.6fr_1fr] gap-6">
-        <section className="mg-card overflow-hidden">
-          <div className="flex items-center gap-2 border-b-[3px] border-outline bg-tile px-4 py-3">
-            <span className="flex gap-1.5">
-              <span className="h-3 w-3 rounded-full bg-accent" />
-              <span className="h-3 w-3 rounded-full bg-latte-200" />
-              <span className="h-3 w-3 rounded-full bg-foam-300" />
-            </span>
-            <form
-              className="flex flex-1 gap-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (url.trim()) void open(url.trim());
-              }}
-            >
-              <input
-                className="mg-input py-1.5 font-mono text-sm"
-                placeholder={browser.url ?? "example.com"}
-                value={url}
-                onChange={(e) => setUrl(e.target.value)}
-              />
-              <button className="mg-btn py-1.5 text-sm" type="submit">
-                Go
-              </button>
-            </form>
-          </div>
-          <div className="bg-canvas p-4">
-            {browser.open && browser.screenshot ? (
-              <img src={browser.screenshot} alt={`Live view of ${browser.title}`} className="w-full rounded-2xl border-[2.5px] border-outline" />
-            ) : (
-              <div className="grid aspect-[16/10] place-items-center rounded-2xl border-[3px] border-dashed border-outline/40 bg-sunken">
-                <div className="flex flex-col items-center gap-3 text-center">
-                  <IconBrowser size={64} />
-                  <p className="max-w-xs text-sm text-ink-soft">No page open yet. Ask a helper to browse, or open a page yourself.</p>
-                  <button className="mg-btn-primary" onClick={() => open()}>
-                    Open Mugsy's browser
-                  </button>
-                </div>
-              </div>
-            )}
-            {err ? <p className="mt-3 text-sm font-semibold text-accent">{err}</p> : null}
-          </div>
-          {browser.open ? (
-            <div className="flex items-center gap-2 border-t-2 border-line px-4 py-3">
-              <p className="min-w-0 flex-1 truncate text-sm font-semibold">{browser.title}</p>
-              <button className="mg-btn py-1.5 text-sm" onClick={() => window.mugsy.browser.refresh()}>
-                Refresh preview
-              </button>
-              <button className="mg-btn py-1.5 text-sm" onClick={() => window.mugsy.browser.close()}>
-                Close browser
-              </button>
-            </div>
-          ) : null}
+      <div className="grid grid-cols-[1fr_1.3fr] gap-6">
+        <section className="mg-card self-start p-5">
+          <h2 className="text-lg font-extrabold">Working right now</h2>
+          <p className="mb-4 text-sm text-ink-soft">Click one to jump into its chat.</p>
+          {live.length ? (
+            <ul className="space-y-2">
+              {live.map((m) => {
+                const h = helperOf(settings, m.helperId);
+                return (
+                  <li key={m.id}>
+                    <button onClick={() => openChat(m.id)} className="mg-row flex w-full items-center gap-3 p-2.5 text-left transition hover:-translate-y-0.5">
+                      <MugHelperAvatar variant={h?.variant} state={m.needsYou ? "waiting" : m.phase === "working" ? "working" : "thinking"} size={48} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-extrabold">{m.title}</span>
+                        <span className="text-xs font-semibold text-ink-soft">{h?.name}</span>
+                      </span>
+                      <span className={m.needsYou ? "mg-badge-live" : "mg-badge"}>{m.needsYou ? "Needs you" : PHASE[m.phase]}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="rounded-2xl border-[3px] border-dashed border-outline/40 p-6 text-center text-sm text-ink-soft">
+              All helpers are resting. Start a task in any chat.
+            </p>
+          )}
         </section>
 
-        <section className="mg-card flex max-h-[70vh] flex-col p-5">
-          <h2 className="text-lg font-extrabold">Activity</h2>
-          <p className="mb-4 text-sm text-ink-soft">Every step your helpers take, newest first.</p>
+        <section className="mg-card flex max-h-[74vh] flex-col p-5">
+          <h2 className="text-lg font-extrabold">Every step</h2>
+          <p className="mb-4 text-sm text-ink-soft">Newest first, since Mugsy opened.</p>
           <ol className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
             {activity.length ? (
               activity.map((a) => (
-                <li key={a.id} className="flex gap-3 mg-row p-3">
+                <li key={a.id} className="mg-row flex gap-3 p-3">
                   <span className="mg-tile mt-0.5 h-8 w-8 rounded-xl">{ICON[a.icon]}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-bold">{a.text}</span>
+                    <button onClick={() => openChat(a.chatId)} className="block max-w-full truncate text-xs font-semibold text-accent hover:underline">
+                      {titleOf(a.chatId)}
+                    </button>
                     {a.detail ? <span className="block truncate font-mono text-xs text-ink-soft">{a.detail}</span> : null}
                   </span>
                   <time className="shrink-0 text-xs text-ink-soft">{new Date(a.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time>

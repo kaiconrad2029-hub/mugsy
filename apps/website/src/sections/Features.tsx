@@ -25,14 +25,14 @@ const FEATURES: { title: string; body: string; mug: MugVariant; badge: ReactNode
     body: "Fetches unread mail, summarizes threads, labels and archives, and moves obvious spam to Trash.",
     mug: "classic-cream",
     badge: <IconInboxBroom size={34} />,
-    bullets: ["Any IMAP account", "Free app-password login", "Asks before sending"],
+    bullets: ["Set up in about a minute", "Detects your provider", "Asks before sending"],
   },
   {
     title: "Web Helper",
-    body: "Opens pages, clicks, types, scrolls and fills forms in its own browser — then answers your question.",
+    body: "Opens pages, clicks, types, scrolls and fills forms in a browser tab right inside the app — then answers your question.",
     mug: "travel-tumbler",
     badge: <IconGlobe size={34} />,
-    bullets: ["Separate browser profile", "Compact page snapshots", "Watch it live"],
+    bullets: ["Built-in browser tab", "Keeps going when minimized", "Watch it live"],
   },
   {
     title: "Encrypted Saved Logins",

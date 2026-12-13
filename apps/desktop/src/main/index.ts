@@ -1,22 +1,27 @@
 import { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell } from "electron";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import type { AgentEvent, PlannedOp, SavedSiteInput, SecretName, Settings, SettingsView, ThemeMode } from "../shared/types";
-import { Agent, testGroq } from "./agent/loop";
+import type { AppEvent, EmailSettings, Rect, SavedSiteInput, SecretName, Settings, SettingsView, ThemeMode } from "../shared/types";
+import { testGroq, Workers } from "./agent/loop";
 import { applyPlannedOps } from "./agent/tools/files";
-import { browser } from "./services/browser";
-import { EMAIL_PRESETS, testEmail } from "./services/email";
+import { ChatHub } from "./services/chats";
+import { detectProvider, testEmail } from "./services/email";
 import { getSettings, updateSettings } from "./services/settings";
 import { deleteSite, getSecret, hasSecret, listSites, saveSite, setSecret, vaultStatus } from "./services/vault";
+import { browsers } from "./services/webview";
 
 let win: BrowserWindow | null = null;
 
-const send = (e: AgentEvent) => {
-  if (win && !win.isDestroyed()) win.webContents.send("agent:event", e);
+const send = (e: AppEvent) => {
+  if (win && !win.isDestroyed()) win.webContents.send("app:event", e);
 };
 
-const agent = new Agent(send);
-browser.onStatus = (status) => send({ type: "browser", status });
+const hub = new ChatHub(send);
+const workers = new Workers(hub);
+
+browsers.onStatus = (chatId, status) => hub.get(chatId)?.setBrowser(status);
+browsers.onFocus = (chatId) => send({ type: "focus-browser", chatId });
+browsers.onNote = (chatId, text) => hub.get(chatId)?.note(text);
 
 async function view(s: Settings = getSettings()): Promise<SettingsView> {
   return {
@@ -29,18 +34,14 @@ async function view(s: Settings = getSettings()): Promise<SettingsView> {
   };
 }
 
-function applyNativeTheme(mode: ThemeMode) {
-  nativeTheme.themeSource = mode;
-}
-
 function createWindow() {
   const s = getSettings();
-  applyNativeTheme(s.theme);
+  nativeTheme.themeSource = s.theme;
   win = new BrowserWindow({
-    width: 1320,
-    height: 860,
-    minWidth: 980,
-    minHeight: 640,
+    width: 1400,
+    height: 880,
+    minWidth: 1040,
+    minHeight: 660,
     title: "Mugsy",
     show: false,
     backgroundColor: nativeTheme.shouldUseDarkColors ? "#1A1411" : "#F6EFEA",
@@ -52,18 +53,37 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      // keep the UI in sync while the window is minimized; helpers run in the main process either way
+      backgroundThrottling: false,
     },
   });
 
   win.once("ready-to-show", () => win?.show());
+  browsers.attachWindow(win);
 
-  // Links in chat open in the user's normal browser, never inside the app window.
+  // Links in chat open in the user's normal browser, never inside the Mugsy UI itself.
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//i.test(url)) void shell.openExternal(url);
     return { action: "deny" };
   });
   win.webContents.on("will-navigate", (e, url) => {
     if (!url.startsWith(process.env.ELECTRON_RENDERER_URL ?? "file://")) e.preventDefault();
+  });
+
+  // Closing the window while helpers are working: ask first.
+  win.on("close", (e) => {
+    if (workers.activeCount === 0 || !win) return;
+    const choice = dialog.showMessageBoxSync(win, {
+      type: "question",
+      buttons: ["Keep working", "Stop and quit"],
+      defaultId: 0,
+      cancelId: 0,
+      title: "Helpers are still working",
+      message: `${workers.activeCount} helper task${workers.activeCount === 1 ? " is" : "s are"} still running.`,
+      detail: "Minimize Mugsy instead if you want them to keep going in the background.",
+    });
+    if (choice === 0) e.preventDefault();
+    else workers.stopAll();
   });
 
   if (process.env.ELECTRON_RENDERER_URL) void win.loadURL(process.env.ELECTRON_RENDERER_URL);
@@ -75,11 +95,9 @@ function registerIpc() {
   ipcMain.handle("settings:get", () => view());
   ipcMain.handle("settings:update", async (_e, patch: Partial<Settings>) => {
     const next = await updateSettings(patch);
-    if (patch.theme) applyNativeTheme(patch.theme);
-    if (patch.browserChannel !== undefined || patch.browserHeadless !== undefined) await browser.close();
+    if (patch.theme) nativeTheme.themeSource = patch.theme as ThemeMode;
     return view(next);
   });
-  ipcMain.handle("settings:emailPresets", () => EMAIL_PRESETS);
 
   /* secrets: write-only from the renderer's point of view */
   ipcMain.handle("secrets:set", async (_e, name: SecretName, value: string) => {
@@ -88,45 +106,98 @@ function registerIpc() {
     return view();
   });
 
-  /* connection tests */
   ipcMain.handle("groq:test", async (_e, candidateKey?: string) => testGroq(candidateKey || (await getSecret("groqKey")) || undefined));
+
+  /* email: detect → connect → test */
+  ipcMain.handle("email:detect", (_e, address: string) => detectProvider(String(address)));
+  ipcMain.handle("email:connect", async (_e, address: string, password: string, servers?: Partial<EmailSettings>) => {
+    const user = String(address).trim();
+    const provider = await detectProvider(user);
+    const email: EmailSettings = { preset: provider.id, user, ...provider.servers, ...(servers ?? {}) };
+    const previous = getSettings().email;
+    const hadPassword = hasSecret("emailPassword");
+    await updateSettings({ email });
+    const pass = String(password ?? "").replace(/\s+/g, ""); // app passwords are often shown in groups of 4
+    if (pass) await setSecret("emailPassword", pass);
+    const result = await testEmail();
+    if (!result.ok && pass && !hadPassword) {
+      // don't keep a first-time setup that doesn't work
+      await setSecret("emailPassword", "");
+      await updateSettings({ email: previous });
+    }
+    return { ...result, settings: await view() };
+  });
   ipcMain.handle("email:test", () => testEmail());
+  ipcMain.handle("email:disconnect", async () => {
+    await setSecret("emailPassword", "");
+    await updateSettings({ email: { ...getSettings().email, user: "", preset: "" } });
+    return view();
+  });
 
   /* saved sites */
   ipcMain.handle("sites:list", () => listSites());
   ipcMain.handle("sites:save", (_e, input: SavedSiteInput) => saveSite(input));
   ipcMain.handle("sites:delete", (_e, id: string) => deleteSite(id));
 
-  /* agent */
-  ipcMain.handle("agent:run", (_e, text: string) => {
-    void agent.run(String(text).slice(0, 8000));
+  /* chats */
+  ipcMain.handle("chats:list", () => hub.list());
+  ipcMain.handle("chats:get", (_e, id: string) => {
+    const s = hub.get(id);
+    if (!s) return null;
+    hub.viewing = id;
+    s.markRead();
+    return s.snapshot();
+  });
+  ipcMain.handle("chats:create", (_e, helperId: string) => hub.create(helperId).snapshot());
+  ipcMain.handle("chats:latestFor", (_e, helperId: string) => hub.latestFor(helperId).snapshot());
+  ipcMain.handle("chats:rename", (_e, id: string, title: string) => hub.rename(id, title));
+  ipcMain.handle("chats:delete", async (_e, id: string) => {
+    workers.forget(id);
+    await browsers.close(id);
+    await hub.remove(id);
+  });
+  ipcMain.handle("chats:deleteForHelper", async (_e, helperId: string) => {
+    for (const m of hub.list().filter((c) => c.helperId === helperId)) {
+      workers.forget(m.id);
+      await browsers.close(m.id);
+      await hub.remove(m.id);
+    }
+  });
+  ipcMain.handle("chats:viewing", (_e, id: string | null) => {
+    hub.viewing = id;
+    if (id) {
+      hub.get(id)?.markRead();
+      void updateSettings({ lastChatId: id });
+    }
+  });
+
+  /* helpers at work */
+  ipcMain.handle("agent:run", (_e, chatId: string, text: string) => {
+    workers.start(chatId, String(text).slice(0, 8000));
     return true;
   });
-  ipcMain.handle("agent:stop", () => agent.stop());
-  ipcMain.handle("agent:reset", () => agent.reset());
-  ipcMain.handle("agent:respond", (_e, id: string, approved: boolean) => agent.respond(id, Boolean(approved)));
-  ipcMain.handle("plan:apply", async (_e, ids?: string[]) => {
-    const all: PlannedOp[] = agent.takePlan();
-    const chosen = ids ? all.filter((o) => ids.includes(o.id)) : all;
-    return applyPlannedOps(chosen, send);
+  ipcMain.handle("agent:stop", (_e, chatId: string) => workers.stop(chatId));
+  ipcMain.handle("agent:respond", (_e, chatId: string, id: string, approved: boolean) => hub.get(chatId)?.respond(id, Boolean(approved)));
+  ipcMain.handle("plan:apply", async (_e, chatId: string) => {
+    const s = hub.get(chatId);
+    if (!s) return [];
+    const results = await applyPlannedOps(s.takePlan(), (c) => s.addFile(c));
+    s.note(`Applied the dry-run plan:\n${results.join("\n")}`);
+    return results;
   });
-  ipcMain.handle("plan:discard", () => {
-    agent.takePlan();
+  ipcMain.handle("plan:discard", (_e, chatId: string) => {
+    const s = hub.get(chatId);
+    if (s?.takePlan().length) s.note("Discarded the dry-run plan. Nothing was changed.");
     return true;
   });
 
-  /* browser */
-  ipcMain.handle("browser:open", async (_e, url?: string) => {
-    if (url) await browser.navigate(url);
-    else {
-      await browser.ensure();
-      await browser.bringToFront();
-      await browser.pushStatus();
-    }
-    return true;
+  /* built-in browser: the renderer tells us where the preview panel is */
+  ipcMain.handle("browser:show", (_e, chatId: string, rect: Rect) => browsers.show(chatId, rect));
+  ipcMain.handle("browser:hide", (_e, chatId?: string) => browsers.hide(chatId));
+  ipcMain.handle("browser:go", async (_e, chatId: string, action: string) => {
+    await browsers.tab(chatId).userNavigate(String(action));
   });
-  ipcMain.handle("browser:close", () => browser.close());
-  ipcMain.handle("browser:refresh", () => browser.pushStatus());
+  ipcMain.handle("browser:close", (_e, chatId: string) => browsers.close(chatId));
 
   /* os helpers */
   ipcMain.handle("os:pickFolder", async () => {
@@ -141,6 +212,7 @@ function registerIpc() {
 
 app.whenReady().then(() => {
   app.setAppUserModelId("app.mugsy.desktop");
+  hub.load();
   registerIpc();
   createWindow();
   app.on("activate", () => {
@@ -149,11 +221,18 @@ app.whenReady().then(() => {
 });
 
 app.on("window-all-closed", () => {
-  agent.stop();
-  void browser.close();
+  workers.stopAll();
   if (process.platform !== "darwin") app.quit();
 });
 
-app.on("before-quit", () => {
-  void browser.close();
+let quitting = false;
+app.on("before-quit", (e) => {
+  if (quitting) return;
+  e.preventDefault();
+  quitting = true;
+  void (async () => {
+    await hub.flush();
+    await browsers.closeAll();
+    app.quit();
+  })();
 });

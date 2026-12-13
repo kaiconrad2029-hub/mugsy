@@ -1,7 +1,6 @@
 import { IconCheck, IconStop, IconX } from "@mugsy/brand";
 import { useState } from "react";
-import type { ChatItem } from "../lib/store";
-import { useStore } from "../lib/store";
+import type { ChatItem, RunState } from "@shared/types";
 
 type Task = Extract<ChatItem, { kind: "task" }>;
 
@@ -13,10 +12,9 @@ const REASON: Record<string, string> = {
 };
 
 /** Rounded task-progress card with a clear Stop button. */
-export function TaskCard({ task }: { task: Task }) {
-  const run = useStore((s) => s.run);
+export function TaskCard({ task, run, chatId }: { task: Task; run: RunState; chatId: string }) {
   const [open, setOpen] = useState(false);
-  const live = task.running && run.runId === task.runId;
+  const live = task.running && run.phase !== "idle";
   const pct = live && run.maxSteps ? Math.min(100, Math.round((run.step / run.maxSteps) * 100)) : 100;
   const shown = live || open ? task.steps : task.steps.slice(-3);
 
@@ -26,17 +24,20 @@ export function TaskCard({ task }: { task: Task }) {
         {live ? (
           <span className="mg-badge-live">
             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
-            {run.state === "waiting" ? "Waiting for you" : run.state === "thinking" ? "Thinking" : "Working"}
+            {run.phase === "waiting" ? "Waiting for you" : run.phase === "queued" ? "In line" : run.phase === "thinking" ? "Thinking" : "Working"}
           </span>
         ) : (
           <span className="mg-badge">{REASON[task.reason ?? "done"]}</span>
         )}
         <p className="min-w-0 flex-1 truncate text-sm font-semibold text-ink-soft">
-          {live ? run.label ?? "Planning the next step…" : `${task.steps.length} step${task.steps.length === 1 ? "" : "s"}`}
+          {live
+            ? run.phase === "queued"
+              ? "Waiting for a free helper slot — other chats are busy"
+              : run.label ?? "Planning the next step…" : `${task.steps.length} step${task.steps.length === 1 ? "" : "s"}`}
           {!live && task.usage?.prompt ? ` · ${(task.usage.prompt + task.usage.completion).toLocaleString()} tokens` : ""}
         </p>
         {live ? (
-          <button className="mg-btn px-3 py-1.5 text-sm" onClick={() => window.mugsy.agent.stop()}>
+          <button className="mg-btn px-3 py-1.5 text-sm" onClick={() => window.mugsy.agent.stop(chatId)}>
             <IconStop size={18} /> Stop
           </button>
         ) : task.steps.length > 3 ? (

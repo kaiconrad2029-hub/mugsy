@@ -16,9 +16,6 @@ files:
 
 asarUnpack:
   - resources/**
-  # Playwright spawns its driver from disk, so it must live outside the asar archive
-  - "**/node_modules/playwright/**"
-  - "**/node_modules/playwright-core/**"
 
 win:
   target:

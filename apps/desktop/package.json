@@ -1,7 +1,7 @@
 {
   "name": "@mugsy/desktop",
   "productName": "Mugsy",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "private": true,
   "description": "Mugsy \u2014 your free, open-source desktop AI automation helper.",
   "author": "The Mugsy contributors",
@@ -31,8 +31,7 @@
     "mammoth": "^1.13.1",
     "nodemailer": "^10.6.6",
     "openai": "^7.74.0",
-    "pdf-parse": "^2.4.5",
-    "playwright": "^1.66.0"
+    "pdf-parse": "^2.4.5"
   },
   "devDependencies": {
     "@fontsource-variable/jetbrains-mono": "^5.3.1",

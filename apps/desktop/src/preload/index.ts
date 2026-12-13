@@ -1,8 +1,12 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from "electron";
 import type {
-  AgentEvent,
+  AppEvent,
+  ChatMeta,
+  ChatSnapshot,
+  EmailProviderInfo,
   EmailSettings,
   GroqTestResult,
+  Rect,
   SavedSite,
   SavedSiteInput,
   SecretName,
@@ -19,7 +23,6 @@ const api = {
   settings: {
     get: (): Promise<SettingsView> => ipcRenderer.invoke("settings:get"),
     update: (patch: Partial<Settings>): Promise<SettingsView> => ipcRenderer.invoke("settings:update", patch),
-    emailPresets: (): Promise<Record<string, Omit<EmailSettings, "user" | "preset">>> => ipcRenderer.invoke("settings:emailPresets"),
   },
   secrets: {
     set: (name: SecretName, value: string): Promise<SettingsView> => ipcRenderer.invoke("secrets:set", name, value),
@@ -28,37 +31,51 @@ const api = {
     test: (candidateKey?: string): Promise<GroqTestResult> => ipcRenderer.invoke("groq:test", candidateKey),
   },
   email: {
+    detect: (address: string): Promise<EmailProviderInfo> => ipcRenderer.invoke("email:detect", address),
+    connect: (address: string, password: string, servers?: Partial<EmailSettings>): Promise<TestResult & { settings: SettingsView }> =>
+      ipcRenderer.invoke("email:connect", address, password, servers),
     test: (): Promise<TestResult> => ipcRenderer.invoke("email:test"),
+    disconnect: (): Promise<SettingsView> => ipcRenderer.invoke("email:disconnect"),
   },
   sites: {
     list: (): Promise<SavedSite[]> => ipcRenderer.invoke("sites:list"),
     save: (input: SavedSiteInput): Promise<SavedSite> => ipcRenderer.invoke("sites:save", input),
     remove: (id: string): Promise<void> => ipcRenderer.invoke("sites:delete", id),
   },
+  chats: {
+    list: (): Promise<ChatMeta[]> => ipcRenderer.invoke("chats:list"),
+    get: (id: string): Promise<ChatSnapshot | null> => ipcRenderer.invoke("chats:get", id),
+    create: (helperId: string): Promise<ChatSnapshot> => ipcRenderer.invoke("chats:create", helperId),
+    latestFor: (helperId: string): Promise<ChatSnapshot> => ipcRenderer.invoke("chats:latestFor", helperId),
+    rename: (id: string, title: string): Promise<void> => ipcRenderer.invoke("chats:rename", id, title),
+    remove: (id: string): Promise<void> => ipcRenderer.invoke("chats:delete", id),
+    removeForHelper: (helperId: string): Promise<void> => ipcRenderer.invoke("chats:deleteForHelper", helperId),
+    viewing: (id: string | null): Promise<void> => ipcRenderer.invoke("chats:viewing", id),
+  },
   agent: {
-    run: (text: string): Promise<boolean> => ipcRenderer.invoke("agent:run", text),
-    stop: (): Promise<void> => ipcRenderer.invoke("agent:stop"),
-    reset: (): Promise<void> => ipcRenderer.invoke("agent:reset"),
-    respond: (id: string, approved: boolean): Promise<void> => ipcRenderer.invoke("agent:respond", id, approved),
-    applyPlan: (ids?: string[]): Promise<string[]> => ipcRenderer.invoke("plan:apply", ids),
-    discardPlan: (): Promise<boolean> => ipcRenderer.invoke("plan:discard"),
-    onEvent: (cb: (e: AgentEvent) => void): (() => void) => {
-      const listener = (_: IpcRendererEvent, e: AgentEvent) => cb(e);
-      ipcRenderer.on("agent:event", listener);
-      return () => {
-        ipcRenderer.removeListener("agent:event", listener);
-      };
-    },
+    run: (chatId: string, text: string): Promise<boolean> => ipcRenderer.invoke("agent:run", chatId, text),
+    stop: (chatId: string): Promise<void> => ipcRenderer.invoke("agent:stop", chatId),
+    respond: (chatId: string, id: string, approved: boolean): Promise<void> => ipcRenderer.invoke("agent:respond", chatId, id, approved),
+    applyPlan: (chatId: string): Promise<string[]> => ipcRenderer.invoke("plan:apply", chatId),
+    discardPlan: (chatId: string): Promise<boolean> => ipcRenderer.invoke("plan:discard", chatId),
   },
   browser: {
-    open: (url?: string): Promise<boolean> => ipcRenderer.invoke("browser:open", url),
-    close: (): Promise<void> => ipcRenderer.invoke("browser:close"),
-    refresh: (): Promise<void> => ipcRenderer.invoke("browser:refresh"),
+    show: (chatId: string, rect: Rect): Promise<void> => ipcRenderer.invoke("browser:show", chatId, rect),
+    hide: (chatId?: string): Promise<void> => ipcRenderer.invoke("browser:hide", chatId),
+    go: (chatId: string, action: string): Promise<void> => ipcRenderer.invoke("browser:go", chatId, action),
+    close: (chatId: string): Promise<void> => ipcRenderer.invoke("browser:close", chatId),
   },
   os: {
     pickFolder: (): Promise<string | null> => ipcRenderer.invoke("os:pickFolder"),
     showItem: (path: string): Promise<void> => ipcRenderer.invoke("os:showItem", path),
     openExternal: (url: string): Promise<void> => ipcRenderer.invoke("os:openExternal", url),
+  },
+  onEvent: (cb: (e: AppEvent) => void): (() => void) => {
+    const listener = (_: IpcRendererEvent, e: AppEvent) => cb(e);
+    ipcRenderer.on("app:event", listener);
+    return () => {
+      ipcRenderer.removeListener("app:event", listener);
+    };
   },
 };
 

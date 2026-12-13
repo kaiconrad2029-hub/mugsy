@@ -13,7 +13,6 @@ export type MugVariant =
 
 export type ThemeMode = "system" | "light" | "dark";
 export type Specialty = "general" | "inbox" | "files" | "web";
-export type BrowserChannel = "auto" | "chrome" | "msedge" | "chromium";
 
 export interface Helper {
   id: string;
@@ -43,12 +42,13 @@ export interface Settings {
   dryRun: boolean;
   maxSteps: number;
   tokenSaver: boolean;
+  /** how many helpers may work at the same time (each is a separate Groq conversation) */
+  maxParallel: number;
   allowedFolders: string[];
-  browserChannel: BrowserChannel;
-  browserHeadless: boolean;
   email: EmailSettings;
   helpers: Helper[];
-  activeHelperId: string;
+  /** chat that was open last time */
+  lastChatId?: string;
 }
 
 /** Settings plus read-only facts computed in main (never secrets themselves). */
@@ -105,28 +105,115 @@ export interface FileChange {
 }
 
 export interface BrowserStatus {
+  /** this chat has its own browser tab open */
   open: boolean;
   url?: string;
   title?: string;
-  /** small JPEG data URL of the current viewport */
-  screenshot?: string;
+  loading?: boolean;
+  canGoBack?: boolean;
 }
 
 export type ConfirmKind = "high-risk" | "step" | "human";
 
-export type AgentEvent =
-  | { type: "run-start"; runId: string }
-  | { type: "status"; runId: string; state: "thinking" | "working" | "waiting"; step: number; maxSteps: number; label?: string }
-  | { type: "assistant"; runId: string; text: string }
-  | { type: "tool-start"; runId: string; callId: string; name: string; summary: string }
-  | { type: "tool-end"; runId: string; callId: string; name: string; ok: boolean; preview: string }
-  | { type: "confirm"; runId: string; id: string; kind: ConfirmKind; title: string; detail: string; approveLabel?: string }
-  | { type: "confirm-resolved"; runId: string; id: string; approved: boolean }
-  | { type: "plan"; runId: string; ops: PlannedOp[] }
-  | { type: "file-change"; change: FileChange }
-  | { type: "browser"; status: BrowserStatus }
-  | { type: "error"; runId: string; message: string }
-  | { type: "run-end"; runId: string; reason: "done" | "stopped" | "max-steps" | "error"; usage?: { prompt: number; completion: number } };
+export interface Confirmation {
+  id: string;
+  kind: ConfirmKind;
+  title: string;
+  detail: string;
+  approveLabel?: string;
+}
+
+/* ------------------------------ chats ------------------------------ */
+
+export type RunPhase = "idle" | "queued" | "thinking" | "working" | "waiting";
+
+export interface RunState {
+  phase: RunPhase;
+  step: number;
+  maxSteps: number;
+  label?: string;
+  /** tool currently running — drives the mug's expression */
+  tool?: string;
+}
+
+export interface TaskStep {
+  callId: string;
+  name: string;
+  summary: string;
+  ok?: boolean;
+  preview?: string;
+}
+
+export type ChatItem =
+  | { id: string; kind: "user"; text: string; at: number }
+  | { id: string; kind: "assistant"; text: string; at: number }
+  | { id: string; kind: "error"; text: string; at: number }
+  | { id: string; kind: "note"; text: string; at: number }
+  | {
+      id: string;
+      kind: "task";
+      at: number;
+      steps: TaskStep[];
+      running: boolean;
+      reason?: "done" | "stopped" | "max-steps" | "error";
+      usage?: { prompt: number; completion: number };
+    };
+
+export interface ChatMeta {
+  id: string;
+  helperId: string;
+  title: string;
+  createdAt: number;
+  updatedAt: number;
+  /** live: what this chat's worker is doing right now */
+  phase: RunPhase;
+  /** live: a confirmation is waiting for the user */
+  needsYou: boolean;
+  /** live: finished while you were looking at another chat */
+  unread: boolean;
+  /** live: how the last run ended (for the mug's mood) */
+  lastEnd?: { reason: "done" | "stopped" | "max-steps" | "error"; at: number };
+}
+
+/** Everything the renderer needs to show one chat. */
+export interface ChatSnapshot {
+  meta: ChatMeta;
+  items: ChatItem[];
+  run: RunState;
+  confirmations: Confirmation[];
+  plan: PlannedOp[];
+  files: FileChange[];
+  browser: BrowserStatus;
+}
+
+export interface ActivityEntry {
+  id: string;
+  at: number;
+  chatId: string;
+  icon: "tool" | "ok" | "fail" | "file" | "web" | "info";
+  text: string;
+  detail?: string;
+}
+
+/** main → renderer */
+export type AppEvent =
+  | { type: "chats"; chats: ChatMeta[] }
+  | { type: "item"; chatId: string; item: ChatItem }
+  | { type: "run"; chatId: string; run: RunState }
+  | { type: "confirm"; chatId: string; confirmation: Confirmation }
+  | { type: "confirm-resolved"; chatId: string; id: string; approved: boolean }
+  | { type: "plan"; chatId: string; ops: PlannedOp[] }
+  | { type: "file-change"; chatId: string; change: FileChange }
+  | { type: "browser"; chatId: string; status: BrowserStatus }
+  | { type: "activity"; entry: ActivityEntry }
+  | { type: "focus-browser"; chatId: string };
+
+export interface Rect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
 
 export interface GroqTestResult {
   ok: boolean;
@@ -137,6 +224,24 @@ export interface GroqTestResult {
 export interface TestResult {
   ok: boolean;
   message: string;
+}
+
+/* ------------------------------ email ------------------------------ */
+
+export interface EmailProviderInfo {
+  id: string;
+  name: string;
+  /** false when the provider no longer allows app passwords for mail apps (e.g. Outlook.com) */
+  supported: boolean;
+  /** page where the user creates an app password, opened in their normal browser */
+  appPasswordUrl?: string;
+  /** page to turn on 2-step verification first, if the provider needs it */
+  twoStepUrl?: string;
+  steps: string[];
+  note?: string;
+  servers: Omit<EmailSettings, "user" | "preset">;
+  /** how we figured it out */
+  detectedBy: "domain" | "mx" | "guess";
 }
 
 export const DEFAULT_MODELS = ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "llama-3.3-70b-versatile"];

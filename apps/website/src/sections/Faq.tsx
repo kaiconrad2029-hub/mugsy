@@ -24,7 +24,7 @@ const QA = [
   },
   {
     q: "Which email providers work?",
-    a: "Any account with IMAP + an app password: Gmail, Yahoo, iCloud, Fastmail and most custom domains. Some Microsoft accounts require OAuth, which this free build doesn't use.",
+    a: "Gmail, Yahoo, AOL, iCloud, Fastmail, Zoho and most custom domains. Type your address and Mugsy opens the exact app-password page for your provider. Outlook.com and Hotmail need Microsoft sign-in (OAuth), which this free build doesn't have yet.",
   },
 ];
 

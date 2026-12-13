@@ -1,4 +1,3 @@
-import { browser } from "../../services/browser";
 import { findSite, getSitePassword, listSites } from "../../services/vault";
 import { defineTool, type Risk, type ToolContext } from "../types";
 
@@ -9,7 +8,7 @@ const MONEY_LABEL =
 /** Clicking/typing on financial checkout pages is "high risk". */
 async function moneyRisk(ref: string, ctx: ToolContext, verb: string): Promise<Risk> {
   try {
-    const d = await browser.describe(ref);
+    const d = await ctx.browser().describe(ref);
     if (MONEY_LABEL.test(d.label) || MONEY_URL.test(d.url)) {
       return {
         level: "high",
@@ -19,18 +18,17 @@ async function moneyRisk(ref: string, ctx: ToolContext, verb: string): Promise<R
   } catch {
     /* element lookup fails later with a clearer message */
   }
-  void ctx;
   return { level: "write" };
 }
 
 export const webTools = [
   defineTool<{ url: string }>({
     name: "browser_navigate",
-    description: "Open a URL in Mugsy's own browser window. Returns the page title; call browser_snapshot next to see what's on it.",
+    description: "Open a URL in this chat's browser tab (shown in the app's preview panel). Returns the page title; call browser_snapshot next to see what's on it.",
     parameters: { type: "object", properties: { url: { type: "string" } }, required: ["url"] },
     summary: (a) => `Opening ${a.url}`,
     risk: () => ({ level: "write" }),
-    run: (a) => browser.navigate(a.url),
+    run: (a, ctx) => ctx.browser().navigate(a.url),
   }),
 
   defineTool<Record<string, never>>({
@@ -40,7 +38,7 @@ export const webTools = [
     parameters: { type: "object", properties: {} },
     summary: () => "Reading the page",
     risk: () => ({ level: "read" }),
-    run: (_a, ctx) => browser.snapshot(ctx.settings.tokenSaver),
+    run: (_a, ctx) => ctx.browser().snapshot(ctx.settings.tokenSaver),
   }),
 
   defineTool<{ ref: string }>({
@@ -49,7 +47,7 @@ export const webTools = [
     parameters: { type: "object", properties: { ref: { type: "string" } }, required: ["ref"] },
     summary: (a) => `Clicking [${a.ref}]`,
     risk: (a, ctx) => moneyRisk(a.ref, ctx, "Click"),
-    run: (a) => browser.click(a.ref),
+    run: (a, ctx) => ctx.browser().click(a.ref),
   }),
 
   defineTool<{ ref: string; text: string; submit?: boolean }>({
@@ -63,12 +61,12 @@ export const webTools = [
     },
     summary: (a) => `Typing into [${a.ref}]`,
     risk: (a, ctx) => moneyRisk(a.ref, ctx, "Fill"),
-    async run(a) {
-      const d = await browser.describe(a.ref);
+    async run(a, ctx) {
+      const d = await ctx.browser().describe(a.ref);
       if (d.isPassword) {
         throw new Error("That's a password field. Use list_saved_sites + login_to_saved_site so the password never passes through the chat.");
       }
-      return browser.type(a.ref, a.text, a.submit);
+      return ctx.browser().type(a.ref, a.text, a.submit);
     },
   }),
 
@@ -82,7 +80,7 @@ export const webTools = [
     },
     summary: (a) => `Choosing “${a.option}”`,
     risk: (a, ctx) => moneyRisk(a.ref, ctx, "Select"),
-    run: (a) => browser.select(a.ref, a.option),
+    run: (a, ctx) => ctx.browser().select(a.ref, a.option),
   }),
 
   defineTool<{ direction: "up" | "down" }>({
@@ -95,7 +93,7 @@ export const webTools = [
     },
     summary: (a) => `Scrolling ${a.direction}`,
     risk: () => ({ level: "read" }),
-    run: (a) => browser.scroll(a.direction),
+    run: (a, ctx) => ctx.browser().scroll(a.direction),
   }),
 
   defineTool<Record<string, never>>({
@@ -104,7 +102,7 @@ export const webTools = [
     parameters: { type: "object", properties: {} },
     summary: () => "Going back",
     risk: () => ({ level: "read" }),
-    run: () => browser.back(),
+    run: (_a, ctx) => ctx.browser().back(),
   }),
 
   defineTool<Record<string, never>>({
@@ -113,20 +111,19 @@ export const webTools = [
     parameters: { type: "object", properties: {} },
     summary: () => "Reading the page text",
     risk: () => ({ level: "read" }),
-    run: (_a, ctx) => browser.pageText(ctx.settings.tokenSaver ? 5000 : 16000),
+    run: (_a, ctx) => ctx.browser().pageText(ctx.settings.tokenSaver ? 5000 : 16000),
   }),
 
   defineTool<{ reason: string }>({
     name: "browser_wait_for_user",
     description:
-      "Pause and ask the user to do something themselves in the Mugsy browser window (solve a CAPTCHA, enter a 2FA code, approve a sign-in). Resumes when they click Continue.",
+      "Pause and ask the user to do something themselves in this chat's browser panel (solve a CAPTCHA, enter a 2FA code, approve a sign-in). Resumes when they click Continue.",
     parameters: { type: "object", properties: { reason: { type: "string" } }, required: ["reason"] },
     summary: () => "Waiting for you in the browser",
     risk: () => ({ level: "read" }),
     async run(a, ctx) {
-      await browser.bringToFront().catch(() => {});
-      const done = await ctx.ask("human", "Your turn in the browser", a.reason, "I'm done — continue");
-      void browser.pushStatus();
+      ctx.browser().bringToFront();
+      const done = await ctx.ask("human", "Your turn in the browser", `${a.reason}\nUse the browser panel on the right, then click Continue.`, "I'm done — continue");
       return done ? "The user finished and clicked Continue. Take a fresh snapshot." : "The user cancelled. Stop and summarize.";
     },
   }),
@@ -160,19 +157,18 @@ export const webTools = [
       if (!site) return `No saved site "${a.site_id}". Call list_saved_sites to see valid ids.`;
       const password = await getSitePassword(site.id);
       if (!password) return `No password is saved for ${site.name}. Ask the user to add it in Saved Sites.`;
-      const res = await browser.login(site.loginUrl, site.username, password);
+      const res = await ctx.browser().login(site.loginUrl, site.username, password);
       if (res.outcome !== "needs_human") return `${res.outcome}: ${res.note}`;
 
-      await browser.bringToFront().catch(() => {});
+      ctx.browser().bringToFront();
       const ok = await ctx.ask(
         "human",
         `${site.name} needs you for a moment`,
-        `${res.note}\nPlease complete it in the Mugsy browser window, then click Continue. Mugsy never solves CAPTCHAs or reads your codes.`,
+        `${res.note}\nPlease complete it in the browser panel on the right, then click Continue. Mugsy never solves CAPTCHAs or reads your codes.`,
         "I'm done — continue",
       );
       if (!ok) return "The user cancelled the sign-in.";
-      const still = await browser.detectChallenge();
-      void browser.pushStatus();
+      const still = await ctx.browser().detectChallenge();
       return still ? `Still seeing ${still}. Ask the user what to do.` : `logged_in: verification finished. Now on the site.`;
     },
   }),

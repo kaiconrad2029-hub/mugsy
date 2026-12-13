@@ -16,7 +16,7 @@ const TEXT_EXT = new Set([
 const human = (n: number) =>
   n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : n < 1073741824 ? `${(n / 1048576).toFixed(1)} MB` : `${(n / 1073741824).toFixed(2)} GB`;
 
-const change = (ctx: ToolContext, c: Omit<FileChange, "at">) => ctx.emit({ type: "file-change", change: { ...c, at: Date.now() } });
+const change = (ctx: ToolContext, c: Omit<FileChange, "at">) => ctx.fileChanged(c);
 
 async function exists(p: string) {
   try {
@@ -79,23 +79,23 @@ export async function extractText(path: string, maxChars: number): Promise<strin
 }
 
 /** Execute queued dry-run operations (called from the "Apply plan" button). */
-export async function applyPlannedOps(ops: PlannedOp[], emit: ToolContext["emit"]): Promise<string[]> {
+export async function applyPlannedOps(ops: PlannedOp[], onChange: (c: FileChange) => void): Promise<string[]> {
   const out: string[] = [];
   for (const op of ops) {
     try {
       if (op.kind === "move" && op.from && op.to) {
         const dest = await doMove(safePath(op.from), safePath(op.to));
-        emit({ type: "file-change", change: { op: "moved", path: op.from, to: dest, at: Date.now() } });
+        onChange({ op: "moved", path: op.from, to: dest, at: Date.now() });
         out.push(`✓ moved ${op.from} → ${dest}`);
       } else if (op.kind === "create_folder" && op.path) {
         await mkdir(safePath(op.path), { recursive: true });
-        emit({ type: "file-change", change: { op: "created", path: op.path, at: Date.now() } });
+        onChange({ op: "created", path: op.path, at: Date.now() });
         out.push(`✓ created ${op.path}`);
       } else if (op.kind === "delete" && op.path) {
         const p = safePath(op.path);
         if (op.permanent) await rm(p, { recursive: true });
         else await shell.trashItem(p);
-        emit({ type: "file-change", change: { op: op.permanent ? "deleted" : "trashed", path: op.path, at: Date.now() } });
+        onChange({ op: op.permanent ? "deleted" : "trashed", path: op.path, at: Date.now() });
         out.push(`✓ ${op.permanent ? "deleted" : "moved to trash"} ${op.path}`);
       }
     } catch (e) {
