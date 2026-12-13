@@ -1,7 +1,7 @@
 # ☕ Mugsy
 
 **Mugsy is a free, open-source desktop AI automation helper with friendly coffee-mug helpers.**
-It tidies your folders, cleans up your inbox and browses the web for you. It runs on free AI plans you connect yourself: Groq, Mistral, Google Gemini, or Ollama on your own computer.
+It tidies your folders, cleans up your inbox and browses the web for you. It runs on AI you connect yourself: your ChatGPT Plus/Pro plan (official *Sign in with ChatGPT*), free keys from Groq, Mistral or Google Gemini, or Ollama on your own computer.
 
 | Part | Stack | Where |
 | --- | --- | --- |
@@ -50,6 +50,7 @@ mugsy/
 │     │  │  └─ tools/            # files.ts · email.ts · web.ts · index.ts
 │     │  └─ services/
 │     │     ├─ vault.ts          # ⭐ Electron safeStorage credential manager
+│     │     ├─ chatgpt.ts        # Sign in with ChatGPT (OAuth + PKCE, loopback) + Responses API
 │     │     ├─ chats.ts          # ⭐ chats per helper, saved in userData/chats/
 │     │     ├─ webview.ts        # ⭐ built-in browser: one tab per chat, shown in the Web panel
 │     │     ├─ email.ts          # imapflow + nodemailer + provider auto-detect
@@ -89,7 +90,7 @@ npm run dev:desktop
 npm run dev:website
 ```
 
-When Mugsy opens, go to **Settings → AI brain** and connect at least one free AI service (Groq, Mistral or Google Gemini — or Ollama running on your computer). Connect two or more: each free plan has a daily limit, and when one runs out Mugsy switches to the next automatically (Groq's models are tried one after another first, since each has its own allowance). Short per-minute limits are waited out instead.
+When Mugsy opens, go to **Settings → AI brain** and connect at least one AI: **Continue with ChatGPT** to use a ChatGPT Plus/Pro plan, a free key from Groq, Mistral or Google Gemini, or Ollama running on your computer. (Claude and Google Antigravity subscriptions aren't offered: Anthropic and Google don't allow third-party apps to use them.) Connect two or more: each free plan has a daily limit, and when one runs out Mugsy switches to the next automatically (Groq's models are tried one after another first, since each has its own allowance). Short per-minute limits are waited out instead.
 
 **Chats:** every helper in the sidebar has its own chats. Click **+** next to a helper for a new one. Several chats can work at the same time (Settings → *Helpers working at once*, default 3). They keep going when you switch chats or minimize Mugsy.
 

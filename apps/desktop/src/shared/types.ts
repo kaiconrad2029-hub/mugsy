@@ -35,7 +35,14 @@ export interface EmailSettings {
 }
 
 /** free AI services Mugsy can use; when one runs out it moves on to the next */
-export type ProviderId = "groq" | "mistral" | "gemini" | "ollama";
+export type ProviderId = "chatgpt" | "groq" | "mistral" | "gemini" | "ollama";
+
+export interface ChatGptStatus {
+  connected: boolean;
+  email?: string;
+  /** the sign-in allows using the ChatGPT plan (Plus/Pro) */
+  planUsage: boolean;
+}
 
 export interface Settings {
   theme: ThemeMode;
@@ -47,6 +54,13 @@ export interface Settings {
   useOllama: boolean;
   ollamaUrl: string;
   ollamaModel: string;
+  /** ChatGPT plan: model to use ("" = first available) */
+  chatgptModel: string;
+  /** shown the "You're using your ChatGPT plan" welcome once */
+  chatgptWelcomed: boolean;
+  /** Sign in with ChatGPT: this computer's host id and the client id OpenAI issued (not secrets) */
+  chatgptHostId?: string;
+  chatgptClientId?: string;
   autonomousMode: boolean;
   confirmHighRisk: boolean;
   dryRun: boolean;
@@ -67,6 +81,7 @@ export interface SettingsView extends Settings {
   hasBrain: boolean;
   /** which services have a saved key (never the key itself) */
   providerKeys: Record<ProviderId, boolean>;
+  chatgpt: ChatGptStatus;
   hasEmailPassword: boolean;
   vault: VaultStatus;
   platform: string;
@@ -99,7 +114,7 @@ export interface SavedSiteInput {
   password?: string;
 }
 
-export type SecretName = "groqKey" | "mistralKey" | "geminiKey" | "emailPassword";
+export type SecretName = "groqKey" | "mistralKey" | "geminiKey" | "emailPassword" | "chatgptAuth";
 
 export interface PlannedOp {
   id: string;

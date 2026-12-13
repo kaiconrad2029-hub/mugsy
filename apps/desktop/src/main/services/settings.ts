@@ -15,10 +15,12 @@ const DEFAULT_HELPERS: Helper[] = [
 export const defaultSettings = (): Settings => ({
   theme: "system",
   model: "openai/gpt-oss-120b",
-  providerOrder: ["groq", "mistral", "gemini", "ollama"],
+  providerOrder: ["chatgpt", "groq", "mistral", "gemini", "ollama"],
   useOllama: false,
   ollamaUrl: "http://localhost:11434/v1",
   ollamaModel: "",
+  chatgptModel: "",
+  chatgptWelcomed: false,
   autonomousMode: true,
   confirmHighRisk: true,
   dryRun: false,
@@ -39,11 +41,13 @@ export const defaultSettings = (): Settings => ({
   helpers: DEFAULT_HELPERS,
 });
 
-const ALL_PROVIDERS: ProviderId[] = ["groq", "mistral", "gemini", "ollama"];
+const ALL_PROVIDERS: ProviderId[] = ["chatgpt", "groq", "mistral", "gemini", "ollama"];
 /** every provider exactly once, keeping the user's order */
 function fixOrder(order: unknown): ProviderId[] {
   const valid = (Array.isArray(order) ? order : []).filter((p): p is ProviderId => ALL_PROVIDERS.includes(p as ProviderId));
-  return [...new Set([...valid, ...ALL_PROVIDERS])];
+  const missing = ALL_PROVIDERS.filter((p) => !valid.includes(p));
+  // ChatGPT (newest) goes first when an older settings file doesn't know about it yet
+  return missing.includes("chatgpt") ? [...new Set<ProviderId>(["chatgpt", ...valid, ...missing])] : [...new Set([...valid, ...missing])];
 }
 
 const file = () => join(app.getPath("userData"), "settings.json");

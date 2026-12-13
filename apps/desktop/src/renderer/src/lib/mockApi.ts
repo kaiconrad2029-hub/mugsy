@@ -14,7 +14,10 @@ export function installMockApiIfNeeded() {
   let settings: SettingsView = {
     theme: "system",
     model: "openai/gpt-oss-120b",
-    providerOrder: ["groq", "mistral", "gemini", "ollama"],
+    providerOrder: ["chatgpt", "groq", "mistral", "gemini", "ollama"],
+    chatgptModel: "",
+    chatgptWelcomed: false,
+    chatgpt: { connected: false, planUsage: false },
     useOllama: false,
     ollamaUrl: "http://localhost:11434/v1",
     ollamaModel: "",
@@ -33,7 +36,7 @@ export function installMockApiIfNeeded() {
       { id: "web-runner", name: "Web Runner", variant: "travel-tumbler", specialty: "web", instructions: "" },
     ],
     hasBrain: new URLSearchParams(location.search).has("key"),
-    providerKeys: { groq: new URLSearchParams(location.search).has("key"), mistral: false, gemini: false, ollama: false },
+    providerKeys: { chatgpt: false, groq: new URLSearchParams(location.search).has("key"), mistral: false, gemini: false, ollama: false },
     hasEmailPassword: false,
     vault: { available: true, weak: false },
     platform: "preview",
@@ -208,9 +211,21 @@ export function installMockApiIfNeeded() {
         return (settings = { ...settings, providerKeys, hasBrain: Object.values(providerKeys).some(Boolean) });
       },
     },
+    chatgpt: {
+      signIn: async () => {
+        await wait(1200);
+        settings = { ...settings, chatgpt: { connected: true, planUsage: true, email: "you@example.com" }, providerKeys: { ...settings.providerKeys, chatgpt: true }, hasBrain: true };
+        return { ok: true, message: "Connected as you@example.com (preview).", settings };
+      },
+      cancel: async () => {},
+      signOut: async () => (settings = { ...settings, chatgpt: { connected: false, planUsage: false }, providerKeys: { ...settings.providerKeys, chatgpt: false } }),
+      manageUsage: async () => void window.open("https://chatgpt.com/settings/usage", "_blank"),
+    },
     brain: {
       test: async (id) =>
-        id === "ollama"
+        id === "chatgpt"
+          ? { ok: true, message: "Your ChatGPT plan is connected (preview).", models: ["gpt-6.2-sol", "gpt-6.1-sol"] }
+          : id === "ollama"
           ? { ok: false, message: "Couldn't reach Ollama — check that it's running (preview)." }
           : { ok: true, message: "Preview mode — not really connected.", models: id === "groq" ? ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "llama-3.3-70b-versatile"] : [] },
     },

@@ -28,6 +28,13 @@ const api = {
   secrets: {
     set: (name: SecretName, value: string): Promise<SettingsView> => ipcRenderer.invoke("secrets:set", name, value),
   },
+  chatgpt: {
+    /** opens the browser for Sign in with ChatGPT and waits for it to finish */
+    signIn: (askConsent?: boolean): Promise<{ ok: boolean; message: string; settings: SettingsView }> => ipcRenderer.invoke("chatgpt:signIn", askConsent),
+    cancel: (): Promise<void> => ipcRenderer.invoke("chatgpt:cancel"),
+    signOut: (): Promise<SettingsView> => ipcRenderer.invoke("chatgpt:signOut"),
+    manageUsage: (): Promise<void> => ipcRenderer.invoke("chatgpt:manageUsage"),
+  },
   brain: {
     /** test a service with a new key (or the saved one) and list its models */
     test: (provider: ProviderId, candidateKey?: string): Promise<BrainTestResult> => ipcRenderer.invoke("brain:test", provider, candidateKey),

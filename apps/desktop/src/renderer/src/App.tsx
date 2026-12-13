@@ -47,6 +47,7 @@ export default function App() {
           </div>
         )}
         <NeedsYouToast />
+        <ChatGptWelcome />
       </main>
     </div>
   );
@@ -77,6 +78,38 @@ function NeedsYouToast() {
         </span>
         <span className="mg-badge-live">Open</span>
       </button>
+    </div>
+  );
+}
+
+/** shown once, the first time a ChatGPT plan is connected (OpenAI's guidelines) */
+function ChatGptWelcome() {
+  const settings = useStore((s) => s.settings);
+  const setSettings = useStore((s) => s.setSettings);
+  if (!settings?.providerKeys.chatgpt || settings.chatgptWelcomed) return null;
+  return (
+    <div className="absolute inset-0 z-50 grid place-items-center bg-espresso-900/40 p-6">
+      <div role="dialog" aria-labelledby="cg-welcome" className="mg-card-strong w-full max-w-md animate-pop-in p-6 text-center">
+        <MugHelperAvatar variant="terracotta" state="happy" size={88} />
+        <h2 id="cg-welcome" className="mt-3 text-2xl font-black">
+          You're using your ChatGPT plan
+        </h2>
+        <p className="mt-2 text-sm text-ink-soft">
+          Your helpers' AI requests now count toward your ChatGPT plan. You can check or limit how much Mugsy uses in ChatGPT's settings.
+        </p>
+        <div className="mt-5 flex justify-center gap-2">
+          <button
+            className="mg-btn-primary"
+            autoFocus
+            onClick={async () => setSettings(await window.mugsy.settings.update({ chatgptWelcomed: true }))}
+          >
+            Got it
+          </button>
+          <button className="mg-btn" onClick={() => window.mugsy.chatgpt.manageUsage()}>
+            Manage usage
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

@@ -145,6 +145,11 @@ function ChatView({ chat }: { chat: ChatSnapshot }) {
                     <div key={c.id} className="ml-14 flex max-w-2xl animate-pop-in items-center gap-2 text-xs font-semibold text-ink-soft">
                       <IconBean size={18} className="shrink-0" />
                       <span>{c.text}</span>
+                      {/ChatGPT plan's usage limit/.test(c.text) ? (
+                        <button className="shrink-0 font-bold text-accent underline underline-offset-2" onClick={() => window.mugsy.chatgpt.manageUsage()}>
+                          Manage usage
+                        </button>
+                      ) : null}
                     </div>
                   );
                 case "note":
@@ -221,6 +226,14 @@ function ChatView({ chat }: { chat: ChatSnapshot }) {
               </button>
             )}
           </form>
+          {usingChatGpt(settings) ? (
+            <p className="mx-auto mt-2 flex max-w-3xl items-center justify-center gap-2 text-xs font-bold text-ink">
+              Using ChatGPT plan
+              <button className="font-bold text-accent underline underline-offset-2" onClick={() => window.mugsy.chatgpt.manageUsage()}>
+                Manage usage
+              </button>
+            </p>
+          ) : null}
           <p className="mx-auto mt-2 max-w-3xl text-center text-xs text-ink-soft">
             {settings?.autonomousMode ? "Autonomous mode" : "Step-by-step approval"} · {settings?.dryRun ? "Dry-run preview ON · " : ""}
             {brainLine(settings)} · up to {settings?.maxParallel} helpers at once
@@ -242,7 +255,11 @@ function ChatView({ chat }: { chat: ChatSnapshot }) {
   }
 }
 
-const BRAIN_NAMES = { groq: "Groq", mistral: "Mistral", gemini: "Gemini", ollama: "Ollama" } as const;
+const BRAIN_NAMES = { chatgpt: "ChatGPT plan", groq: "Groq", mistral: "Mistral", gemini: "Gemini", ollama: "Ollama" } as const;
+function usingChatGpt(s: ReturnType<typeof useStore.getState>["settings"]) {
+  return s?.providerOrder.find((p) => s.providerKeys[p]) === "chatgpt";
+}
+
 function brainLine(s: ReturnType<typeof useStore.getState>["settings"]) {
   const on = s?.providerOrder.filter((p) => s.providerKeys[p]) ?? [];
   return on.length ? `AI: ${on.map((p) => BRAIN_NAMES[p]).join(" → ")}` : "No AI connected";

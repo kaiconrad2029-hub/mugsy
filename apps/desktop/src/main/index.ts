@@ -2,7 +2,8 @@ import { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell } from "electro
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { AppEvent, EmailSettings, ProviderId, Rect, SavedSiteInput, SecretName, Settings, SettingsView, ThemeMode } from "../shared/types";
-import { providerReady, testProvider } from "./agent/brain";
+import { providerReady, refreshChatgptReady, testProvider } from "./agent/brain";
+import { cancelSignIn, signIn as chatgptSignIn, signOut as chatgptSignOut, MANAGE_USAGE_URL } from "./services/chatgpt";
 import { Workers } from "./agent/loop";
 import { applyPlannedOps } from "./agent/tools/files";
 import { ChatHub } from "./services/chats";
@@ -25,10 +26,13 @@ browsers.onFocus = (chatId) => send({ type: "focus-browser", chatId });
 browsers.onNote = (chatId, text) => hub.get(chatId)?.note(text);
 
 async function view(s: Settings = getSettings()): Promise<SettingsView> {
+  const chatgpt = await refreshChatgptReady();
   return {
     ...s,
+    chatgpt,
     hasBrain: s.providerOrder.some((p) => providerReady(p, s)),
     providerKeys: {
+      chatgpt: providerReady("chatgpt", s),
       groq: providerReady("groq", s),
       mistral: providerReady("mistral", s),
       gemini: providerReady("gemini", s),
@@ -101,6 +105,9 @@ function registerIpc() {
   /* settings */
   ipcMain.handle("settings:get", () => view());
   ipcMain.handle("settings:update", async (_e, patch: Partial<Settings>) => {
+    // these identify this computer to OpenAI; only the sign-in flow sets them
+    delete patch.chatgptClientId;
+    delete patch.chatgptHostId;
     const next = await updateSettings(patch);
     if (patch.theme) nativeTheme.themeSource = patch.theme as ThemeMode;
     return view(next);
@@ -113,8 +120,24 @@ function registerIpc() {
     return view();
   });
 
+  /* Sign in with ChatGPT (use a ChatGPT Plus/Pro plan) */
+  ipcMain.handle("chatgpt:signIn", async (_e, askConsent?: boolean) => {
+    try {
+      const r = await chatgptSignIn({ askConsent: Boolean(askConsent) });
+      return { ok: r.connected && r.planUsage, message: r.message, settings: await view() };
+    } catch (e) {
+      return { ok: false, message: e instanceof Error ? e.message : String(e), settings: await view() };
+    }
+  });
+  ipcMain.handle("chatgpt:cancel", () => cancelSignIn());
+  ipcMain.handle("chatgpt:signOut", async () => {
+    await chatgptSignOut();
+    return view();
+  });
+  ipcMain.handle("chatgpt:manageUsage", () => shell.openExternal(MANAGE_USAGE_URL));
+
   ipcMain.handle("brain:test", (_e, provider: ProviderId, candidateKey?: string) => {
-    if (!["groq", "mistral", "gemini", "ollama"].includes(provider)) throw new Error("Unknown AI service");
+    if (!["chatgpt", "groq", "mistral", "gemini", "ollama"].includes(provider)) throw new Error("Unknown AI service");
     return testProvider(provider, candidateKey ? String(candidateKey) : undefined);
   });
 
