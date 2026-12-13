@@ -1,7 +1,7 @@
 {
   "name": "@mugsy/desktop",
   "productName": "Mugsy",
-  "version": "0.2.0",
+  "version": "0.1.2",
   "private": true,
   "description": "Mugsy \u2014 your free, open-source desktop AI automation helper.",
   "author": "The Mugsy contributors",
