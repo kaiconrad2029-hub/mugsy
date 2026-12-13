@@ -1,13 +1,16 @@
 # Builds the free Mugsy installers on Windows, macOS and Linux and attaches them
-# to a GitHub Release whenever a version tag is pushed:
-#   git tag v0.1.0 && git push origin v0.1.0
-# (or on github.com: Releases → Draft a new release → new tag v0.1.0 → Publish)
+# to a GitHub Release. Easiest way to start it, from any browser:
+#   github.com/<you>/mugsy → Releases → Draft a new release → tag v0.1.0 → Publish release
 name: Release desktop installers
 
 on:
-  push:
-    tags: ["v*"]
+  release:
+    types: [published]
   workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -63,5 +66,5 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           files: dist/*
-          generate_release_notes: true
+          tag_name: ${{ github.ref_name }}
           make_latest: true
