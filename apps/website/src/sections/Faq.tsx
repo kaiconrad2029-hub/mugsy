@@ -4,7 +4,7 @@ import { REPO_URL, VERSION } from "../config";
 const QA = [
   {
     q: "Is Mugsy really free?",
-    a: "Yes. The app is MIT-licensed open source and Groq's API has a free tier. If you ever hit Groq's rate limits, Mugsy pauses and tells you — it never charges anything.",
+    a: "Yes. The app is MIT-licensed open source and runs on free AI plans from Groq, Mistral, Google Gemini or Ollama on your own computer. Connect more than one and Mugsy switches automatically when one runs out for the day. It never charges anything.",
   },
   {
     q: "Where does my data go?",

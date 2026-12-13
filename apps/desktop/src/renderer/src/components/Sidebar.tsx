@@ -29,7 +29,7 @@ const MOOD_TEXT: Record<string, string> = {
   waiting: "Needs you",
   happy: "All done!",
   error: "Hit a snag",
-  sleepy: "Needs a Groq key",
+  sleepy: "Needs an AI connected",
 };
 
 const NAV: {
@@ -78,13 +78,13 @@ export function Sidebar() {
         ))}
       </div>
 
-      {!settings?.hasGroqKey ? (
+      {!settings?.hasBrain ? (
         <div className="no-drag px-3 pb-2">
           <button
             onClick={() => setScreen("settings")}
             className="flex w-full items-center gap-2 rounded-2xl border-[2.5px] border-outline bg-accent px-3 py-2 text-left text-xs font-extrabold text-on-accent shadow-pop-sm"
           >
-            <IconBean size={20} /> Add your free Groq key to start →
+            <IconBean size={20} /> Connect a free AI to start →
           </button>
         </div>
       ) : null}

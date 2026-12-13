@@ -13,10 +13,10 @@ export function Free() {
             <h2 className="mt-5 text-4xl font-black leading-tight text-cream-100 md:text-5xl">
               100% free.
               <br />
-              Bring your own free Groq key.
+              Bring your own free AI key.
             </h2>
             <p className="mt-5 max-w-xl text-lg text-foam-300">
-              Mugsy has no servers, no accounts and no subscription. It talks directly to Groq's fast, free API tier using a key you create in a minute — and
+              Mugsy has no servers, no accounts and no subscription. It talks directly to free AI plans (Groq, Mistral, Gemini, or Ollama on your computer) using keys you create in a minute — and
               everything else runs on your own computer.
             </p>
             <ul className="mt-6 grid gap-3 sm:grid-cols-2">

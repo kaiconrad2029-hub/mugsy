@@ -1,5 +1,5 @@
 /**
- * The Mugsy agent loop: Groq (OpenAI-compatible) + tool calling.
+ * The Mugsy agent loop: free AI services (see brain.ts) + tool calling.
  *
  *   user message → model → tool calls → permission check → run tools →
  *   results back to model → … until the model answers without tools,
@@ -10,52 +10,16 @@
  */
 import { randomUUID } from "node:crypto";
 import { powerSaveBlocker } from "electron";
-import OpenAI, { APIError } from "openai";
+import { APIError } from "openai";
 import type { ChatCompletionMessageFunctionToolCall, ChatCompletionMessageParam } from "openai/resources/chat/completions";
-import type { ChatItem, GroqTestResult, TaskStep } from "../../shared/types";
+import type { ChatItem, TaskStep } from "../../shared/types";
 import type { ChatHub, ChatSession } from "../services/chats";
 import { getSettings, helperById } from "../services/settings";
-import { getSecret } from "../services/vault";
 import { browsers } from "../services/webview";
+import { explain, think } from "./brain";
 import { systemPrompt } from "./prompt";
 import { toOpenAiTools, toolsFor } from "./tools";
 import type { RiskLevel, ToolContext, ToolDef } from "./types";
-
-// MUGSY_GROQ_BASE_URL lets developers point Mugsy at a local OpenAI-compatible mock for testing.
-export const GROQ_BASE_URL = process.env.MUGSY_GROQ_BASE_URL || "https://api.groq.com/openai/v1";
-
-export async function groqClient(apiKey?: string) {
-  // GROQ_API_KEY env var is a developer fallback; normal users paste their key in Settings.
-  const key = apiKey ?? (await getSecret("groqKey")) ?? process.env.GROQ_API_KEY;
-  if (!key) throw new Error("Add your free Groq API key in Settings first (console.groq.com → API Keys).");
-  return new OpenAI({ apiKey: key, baseURL: GROQ_BASE_URL, maxRetries: 4, timeout: 90_000 });
-}
-
-export async function testGroq(apiKey?: string): Promise<GroqTestResult> {
-  try {
-    const client = await groqClient(apiKey);
-    const list = await client.models.list();
-    const models = list.data.map((m) => m.id).filter((id) => !/whisper|tts|guard|playai/i.test(id)).sort();
-    return { ok: true, message: `Connected to Groq — ${models.length} chat models available.`, models };
-  } catch (e) {
-    return { ok: false, message: friendlyError(e) };
-  }
-}
-
-function friendlyError(e: unknown): string {
-  if (e instanceof APIError) {
-    if (e.status === 401) return "Groq rejected the API key. Double-check it in Settings.";
-    if (e.status === 429) {
-      const wait = e.headers?.get?.("retry-after");
-      return `Groq's free-tier rate limit was hit${wait ? ` — try again in ~${wait}s` : ""}. Fewer helpers at once, Token Saver and a lower Max Steps all help.`;
-    }
-    if (e.status === 413) return "That request was too large for the model. Turn on Token Saver or start a new chat.";
-    return `Groq error ${e.status ?? ""}: ${e.message}`;
-  }
-  const msg = e instanceof Error ? e.message : String(e);
-  if (/ENOTFOUND|ECONNREFUSED|ETIMEDOUT|network|fetch failed/i.test(msg)) return "Couldn't reach Groq — check your internet connection.";
-  return msg;
-}
 
 const uid = () => randomUUID().slice(0, 12);
 
@@ -63,6 +27,8 @@ const uid = () => randomUUID().slice(0, 12);
 
 export class Agent {
   private controller: AbortController | null = null;
+  /** which AI service/model this chat used last (for "switched to …" notes) */
+  private brainState = { last: null as string | null };
 
   constructor(private session: ChatSession) {}
 
@@ -77,8 +43,8 @@ export class Agent {
 
   /** Trim old tool output so long sessions stay inside free-tier token limits. */
   private compact(tokenSaver: boolean): ChatCompletionMessageParam[] {
-    const keepFull = tokenSaver ? 4 : 10;
-    const cap = tokenSaver ? 400 : 1500;
+    const keepFull = tokenSaver ? 2 : 8;
+    const cap = tokenSaver ? 300 : 1500;
     let toolSeen = 0;
     const out = [...this.session.history];
     for (let i = out.length - 1; i >= 0; i--) {
@@ -89,7 +55,7 @@ export class Agent {
         out[i] = { ...m, content: m.content.slice(0, cap) + "\n…[older result trimmed to save tokens]" };
       }
     }
-    const maxMsgs = tokenSaver ? 40 : 90;
+    const maxMsgs = tokenSaver ? 30 : 90;
     if (out.length > maxMsgs) {
       let start = out.length - maxMsgs;
       while (start < out.length && out[start].role !== "user") start++;
@@ -138,8 +104,8 @@ export class Agent {
     };
 
     try {
-      const client = await groqClient();
       let malformed = 0;
+      let lastNote = "";
 
       for (let step = 1; step <= settings.maxSteps; step++) {
         if (signal.aborted) {
@@ -150,20 +116,26 @@ export class Agent {
 
         let completion;
         try {
-          completion = await client.chat.completions.create(
+          ({ completion } = await think(
             {
-              model: settings.model,
               messages: [{ role: "system", content: systemPrompt(helper, settings) }, ...this.compact(settings.tokenSaver)],
               tools: openAiTools,
-              tool_choice: "auto",
-              temperature: 0.3,
-              max_completion_tokens: settings.tokenSaver ? 1200 : 4096,
+              maxTokens: settings.tokenSaver ? 1024 : 4096,
             },
-            { signal },
-          );
+            {
+              signal,
+              state: this.brainState,
+              onWait: (label) => session.setRun({ phase: "thinking", step, maxSteps: settings.maxSteps, label }),
+              onSwitch: (text) => {
+                if (text !== lastNote) session.info(text);
+                lastNote = text;
+                session.activity("info", text);
+              },
+            },
+          ));
         } catch (e) {
-          // Groq returns 400 "tool_use_failed" when the model emits a malformed tool call — nudge and retry.
-          if (e instanceof APIError && e.status === 400 && /tool_use_failed|failed to call a function/i.test(e.message) && malformed < 2) {
+          // the model emitted a malformed tool call — nudge it and try again
+          if (e instanceof APIError && e.status === 400 && /tool_use_failed|failed to call a function|tool call/i.test(e.message) && malformed < 2) {
             malformed++;
             session.history.push({
               role: "user",
@@ -178,7 +150,7 @@ export class Agent {
         usage.completion += completion.usage?.completion_tokens ?? 0;
 
         const msg = completion.choices[0]?.message;
-        if (!msg) throw new Error("Groq returned an empty response.");
+        if (!msg) throw new Error("The AI returned an empty response.");
         const calls = (msg.tool_calls ?? []).filter((c): c is ChatCompletionMessageFunctionToolCall => c.type === "function");
 
         session.history.push({ role: "assistant", content: msg.content ?? "", ...(calls.length ? { tool_calls: calls } : {}) });
@@ -195,7 +167,7 @@ export class Agent {
             continue;
           }
           const result = await this.runTool(call, byName, ctx, step, settings.maxSteps, task, updateTask);
-          const limit = settings.tokenSaver ? 6000 : 16000;
+          const limit = settings.tokenSaver ? 3500 : 16000;
           session.history.push({
             role: "tool",
             tool_call_id: call.id,
@@ -218,7 +190,7 @@ export class Agent {
         reason = "stopped";
       } else {
         reason = "error";
-        session.upsertItem({ id: uid(), kind: "error", text: friendlyError(e), at: Date.now() });
+        session.upsertItem({ id: uid(), kind: "error", text: explain(e), at: Date.now() });
       }
     } finally {
       this.controller = null;

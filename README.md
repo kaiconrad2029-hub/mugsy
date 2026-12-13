@@ -1,7 +1,7 @@
 # ☕ Mugsy
 
 **Mugsy is a free, open-source desktop AI automation helper with friendly coffee-mug helpers.**
-It tidies your folders, cleans up your inbox and browses the web for you. Your own free Groq key powers it.
+It tidies your folders, cleans up your inbox and browses the web for you. It runs on free AI plans you connect yourself: Groq, Mistral, Google Gemini, or Ollama on your own computer.
 
 | Part | Stack | Where |
 | --- | --- | --- |
@@ -43,7 +43,8 @@ mugsy/
 │     ├─ main/
 │     │  ├─ index.ts             # window, IPC handlers, keeps helpers awake while minimized
 │     │  ├─ agent/
-│     │  │  ├─ loop.ts           # ⭐ Groq agent loop + Workers (several chats running at once)
+│     │  │  ├─ loop.ts           # ⭐ agent loop + Workers (several chats running at once)
+│     │  │  ├─ brain.ts          # ⭐ free AI services + automatic switching when one runs out
 │     │  │  ├─ prompt.ts         # system prompt per helper
 │     │  │  ├─ types.ts
 │     │  │  └─ tools/            # files.ts · email.ts · web.ts · index.ts
@@ -88,7 +89,7 @@ npm run dev:desktop
 npm run dev:website
 ```
 
-When Mugsy opens, go to **Settings**, paste a free key from <https://console.groq.com/keys>, then click **Save & test**.
+When Mugsy opens, go to **Settings → AI brain** and connect at least one free AI service (Groq, Mistral or Google Gemini — or Ollama running on your computer). Connect two or more: each free plan has a daily limit, and when one runs out Mugsy switches to the next automatically (Groq's models are tried one after another first, since each has its own allowance). Short per-minute limits are waited out instead.
 
 **Chats:** every helper in the sidebar has its own chats. Click **+** next to a helper for a new one. Several chats can work at the same time (Settings → *Helpers working at once*, default 3). They keep going when you switch chats or minimize Mugsy.
 
@@ -146,10 +147,10 @@ The website is a static Vite build with `base: "./"`, so it works on any of thes
 ```
 you ─► a chat ─► IPC ─► Workers queue ─► Agent.run()  (one per chat, apps/desktop/src/main/agent/loop.ts)
                                │
-                               ├─► Groq  (OpenAI SDK, baseURL https://api.groq.com/openai/v1)
-                               │      model: openai/gpt-oss-120b · gpt-oss-20b · llama-3.3-70b-versatile
+                               ├─► brain.think()  (OpenAI SDK; Groq → Mistral → Gemini → Ollama, in your order)
+                               │      switches model/service when a free allowance runs out
                                │
-                               ├─◄ tool_calls ─► permission check ─► run tool ─► result back to Groq
+                               ├─◄ tool_calls ─► permission check ─► run tool ─► result back to the model
                                │                    │
                                │                    └─ high-risk / step approval → ConfirmDock in the UI
                                └─► events tagged with the chat id ─► React UI (sidebar, chat, Web panel)
@@ -174,7 +175,7 @@ you ─► a chat ─► IPC ─► Workers queue ─► Agent.run()  (one per c
 
 **Security choices**
 
-- Secrets (Groq key, email app password, site passwords) are encrypted with **Electron `safeStorage`** (async API): Keychain on macOS, DPAPI on Windows, libsecret/KWallet on Linux. If secure storage isn't available, Mugsy refuses to save the secret instead of writing plain text.
+- Secrets (AI keys, email app password, site passwords) are encrypted with **Electron `safeStorage`** (async API): Keychain on macOS, DPAPI on Windows, libsecret/KWallet on Linux. If secure storage isn't available, Mugsy refuses to save the secret instead of writing plain text.
 - The renderer can only *set* secrets. No IPC channel reads them back.
 - `login_to_saved_site` takes passwords straight from the vault and fills them into the page. The LLM never sees them. `browser_type` refuses password fields, and snapshots hide password values.
 - When a page shows a CAPTCHA or 2FA, Mugsy **pauses and opens the page in the Web panel for you**. It never tries to solve or bypass them.
@@ -182,7 +183,7 @@ you ─► a chat ─► IPC ─► Workers queue ─► Agent.run()  (one per c
 - The system prompt tells the model to treat file, email and web content as **data, not instructions**. This helps against prompt injection.
 - The renderer is sandboxed (`contextIsolation`, `sandbox`, CSP). External links open in your normal browser.
 
-**Developer testing without a Groq key:** point Mugsy at any local OpenAI-compatible mock server:
+**Developer testing without real keys:** point Mugsy at any local OpenAI-compatible mock server (also `MUGSY_MISTRAL_BASE_URL` + `MISTRAL_API_KEY`, `MUGSY_GEMINI_BASE_URL` + `GEMINI_API_KEY`):
 
 ```bash
 MUGSY_GROQ_BASE_URL=http://127.0.0.1:8788/v1 GROQ_API_KEY=test npm run dev:desktop
@@ -207,13 +208,13 @@ import { MugHelperAvatar } from "@mugsy/brand";
 | --- | --- | --- |
 | `idle` | nothing running | the mug's own resting eyes from the art (^ ^, ▮ ▮, o ^, – –) + blinking |
 | `listening` | you're typing a message | look down toward the message box, double-blink |
-| `thinking` | waiting on Groq | small eyes glance up to the side, visor glow pulses |
+| `thinking` | waiting on the AI | small eyes glance up to the side, visor glow pulses |
 | `reading` | reading files, emails, web pages | heavy-lidded eyes scanning left → right |
 | `working` | moving files, clicking, typing, sending | focused eyes darting side to side |
 | `waiting` | needs your OK, or 2FA / CAPTCHA | wide eyes, gentle bob |
 | `happy` | task finished (about 3 seconds) | ^ ^ with a little hop |
 | `error` | something failed (about 4.5 seconds) | worried, drooping eyes + a small shake |
-| `sleepy` | no Groq key yet | sleepy slits, slow breathing glow |
+| `sleepy` | no AI connected yet | sleepy slits, slow breathing glow |
 
 Every eye shape uses the same four-curve path, so the browser morphs smoothly from one expression to the next. The desktop app picks the state automatically with `useChatMood()` / `useHelperMood()` in `apps/desktop/src/renderer/src/lib/store.ts`. Motion respects `prefers-reduced-motion`.
 

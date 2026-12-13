@@ -127,6 +127,10 @@ export class ChatSession {
     this.upsertItem({ id: uid(), kind: "note", text, at: Date.now() });
   }
 
+  info(text: string) {
+    this.upsertItem({ id: uid(), kind: "info", text, at: Date.now() });
+  }
+
   setRun(run: RunState) {
     this.run = run;
     this.meta.phase = run.phase;

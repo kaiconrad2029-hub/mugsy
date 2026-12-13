@@ -34,9 +34,19 @@ export interface EmailSettings {
   smtpSecure: boolean;
 }
 
+/** free AI services Mugsy can use; when one runs out it moves on to the next */
+export type ProviderId = "groq" | "mistral" | "gemini" | "ollama";
+
 export interface Settings {
   theme: ThemeMode;
+  /** preferred Groq model (Mugsy falls back to Groq's other models when it runs out) */
   model: string;
+  /** which AI services to use, in order. The first one that has room left does the work. */
+  providerOrder: ProviderId[];
+  /** Ollama: AI running on this computer (advanced) */
+  useOllama: boolean;
+  ollamaUrl: string;
+  ollamaModel: string;
   autonomousMode: boolean;
   confirmHighRisk: boolean;
   dryRun: boolean;
@@ -53,7 +63,10 @@ export interface Settings {
 
 /** Settings plus read-only facts computed in main (never secrets themselves). */
 export interface SettingsView extends Settings {
-  hasGroqKey: boolean;
+  /** at least one AI service is ready to use */
+  hasBrain: boolean;
+  /** which services have a saved key (never the key itself) */
+  providerKeys: Record<ProviderId, boolean>;
   hasEmailPassword: boolean;
   vault: VaultStatus;
   platform: string;
@@ -86,7 +99,7 @@ export interface SavedSiteInput {
   password?: string;
 }
 
-export type SecretName = "groqKey" | "emailPassword";
+export type SecretName = "groqKey" | "mistralKey" | "geminiKey" | "emailPassword";
 
 export interface PlannedOp {
   id: string;
@@ -149,6 +162,8 @@ export type ChatItem =
   | { id: string; kind: "assistant"; text: string; at: number }
   | { id: string; kind: "error"; text: string; at: number }
   | { id: string; kind: "note"; text: string; at: number }
+  /** small status line, e.g. "switched to Mistral" */
+  | { id: string; kind: "info"; text: string; at: number }
   | {
       id: string;
       kind: "task";
@@ -215,7 +230,7 @@ export interface Rect {
   height: number;
 }
 
-export interface GroqTestResult {
+export interface BrainTestResult {
   ok: boolean;
   message: string;
   models?: string[];

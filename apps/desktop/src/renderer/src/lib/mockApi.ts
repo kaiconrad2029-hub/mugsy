@@ -14,6 +14,10 @@ export function installMockApiIfNeeded() {
   let settings: SettingsView = {
     theme: "system",
     model: "openai/gpt-oss-120b",
+    providerOrder: ["groq", "mistral", "gemini", "ollama"],
+    useOllama: false,
+    ollamaUrl: "http://localhost:11434/v1",
+    ollamaModel: "",
     autonomousMode: true,
     confirmHighRisk: true,
     dryRun: false,
@@ -28,7 +32,8 @@ export function installMockApiIfNeeded() {
       { id: "file-roaster", name: "File Roaster", variant: "dark-roast", specialty: "files", instructions: "" },
       { id: "web-runner", name: "Web Runner", variant: "travel-tumbler", specialty: "web", instructions: "" },
     ],
-    hasGroqKey: new URLSearchParams(location.search).has("key"),
+    hasBrain: new URLSearchParams(location.search).has("key"),
+    providerKeys: { groq: new URLSearchParams(location.search).has("key"), mistral: false, gemini: false, ollama: false },
     hasEmailPassword: false,
     vault: { available: true, weak: false },
     platform: "preview",
@@ -188,12 +193,27 @@ export function installMockApiIfNeeded() {
   const api: MugsyApi = {
     settings: {
       get: async () => settings,
-      update: async (patch) => (settings = { ...settings, ...patch, email: { ...settings.email, ...(patch.email ?? {}) } }),
+      update: async (patch) => {
+        settings = { ...settings, ...patch, email: { ...settings.email, ...(patch.email ?? {}) } };
+        settings.providerKeys = { ...settings.providerKeys, ollama: settings.useOllama };
+        settings.hasBrain = Object.values(settings.providerKeys).some(Boolean);
+        return settings;
+      },
     },
     secrets: {
-      set: async (name, value) => (settings = { ...settings, ...(name === "groqKey" ? { hasGroqKey: !!value } : { hasEmailPassword: !!value }) }),
+      set: async (name, value) => {
+        if (name === "emailPassword") return (settings = { ...settings, hasEmailPassword: !!value });
+        const id = name.replace("Key", "") as "groq" | "mistral" | "gemini";
+        const providerKeys = { ...settings.providerKeys, [id]: !!value };
+        return (settings = { ...settings, providerKeys, hasBrain: Object.values(providerKeys).some(Boolean) });
+      },
     },
-    groq: { test: async () => ({ ok: true, message: "Preview mode — not really connected.", models: ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "llama-3.3-70b-versatile"] }) },
+    brain: {
+      test: async (id) =>
+        id === "ollama"
+          ? { ok: false, message: "Couldn't reach Ollama — check that it's running (preview)." }
+          : { ok: true, message: "Preview mode — not really connected.", models: id === "groq" ? ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "llama-3.3-70b-versatile"] : [] },
+    },
     email: {
       detect: async (address) => {
         const d = address.split("@")[1] ?? "";

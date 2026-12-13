@@ -205,13 +205,13 @@ const recentMood = (meta?: ChatMeta): MugState | null => {
 /**
  * What a chat's mug should look like right now:
  * needs you → waiting · AI call → thinking · reading tools → reading · other tools → working ·
- * just finished → happy · failed → error · you're typing → listening · no Groq key → sleepy.
+ * just finished → happy · failed → error · you're typing → listening · no AI connected → sleepy.
  */
 export function useChatMood(chatId: string | null | undefined): MugState {
   const chat = useStore((s) => (chatId ? s.chats[chatId] : undefined));
   const meta = useStore((s) => s.metas.find((m) => m.id === chatId));
   const typing = useStore((s) => s.typing && s.currentChatId === chatId);
-  const hasKey = useStore((s) => s.settings?.hasGroqKey ?? true);
+  const hasKey = useStore((s) => s.settings?.hasBrain ?? true);
   const mood = recentMood(meta);
   useTicker(mood !== null);
   const run = chat?.run;
@@ -228,7 +228,7 @@ export function useChatMood(chatId: string | null | undefined): MugState {
 /** A helper's overall mood across all of its chats (for the sidebar). */
 export function useHelperMood(helperId: string): { mood: MugState; running: number; needsYou: number; unread: number } {
   const metas = useStore((s) => s.metas);
-  const hasKey = useStore((s) => s.settings?.hasGroqKey ?? true);
+  const hasKey = useStore((s) => s.settings?.hasBrain ?? true);
   const mine = metas.filter((m) => m.helperId === helperId);
   const moods = mine.map(recentMood).filter(Boolean) as MugState[];
   useTicker(moods.length > 0);

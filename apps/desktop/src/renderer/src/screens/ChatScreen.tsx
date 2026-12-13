@@ -1,4 +1,4 @@
-import { IconCup, IconFolder, IconGlobe, IconInboxBroom, IconPlus, IconSend, IconStop, MugHelperAvatar } from "@mugsy/brand";
+import { IconBean, IconCup, IconFolder, IconGlobe, IconInboxBroom, IconPlus, IconSend, IconStop, MugHelperAvatar } from "@mugsy/brand";
 import type { ChatSnapshot, Helper } from "@shared/types";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ConfirmDock } from "../components/ConfirmDock";
@@ -73,7 +73,7 @@ function ChatView({ chat }: { chat: ChatSnapshot }) {
   const send = async (msg: string) => {
     const t = msg.trim();
     if (!t || busy) return;
-    if (!settings?.hasGroqKey) {
+    if (!settings?.hasBrain) {
       setScreen("settings");
       return;
     }
@@ -140,6 +140,13 @@ function ChatView({ chat }: { chat: ChatSnapshot }) {
                       <span>{c.text}</span>
                     </div>
                   );
+                case "info":
+                  return (
+                    <div key={c.id} className="ml-14 flex max-w-2xl animate-pop-in items-center gap-2 text-xs font-semibold text-ink-soft">
+                      <IconBean size={18} className="shrink-0" />
+                      <span>{c.text}</span>
+                    </div>
+                  );
                 case "note":
                   return (
                     <div
@@ -195,8 +202,8 @@ function ChatView({ chat }: { chat: ChatSnapshot }) {
                   }
                 }}
                 placeholder={
-                  !settings?.hasGroqKey
-                    ? "Add your free Groq API key in Settings to start"
+                  !settings?.hasBrain
+                    ? "Connect a free AI in Settings to start"
                     : busy
                       ? `${helper?.name ?? "Mugsy"} is on it — feel free to switch chats`
                       : `Ask ${helper?.name ?? "Mugsy"} to do something…`
@@ -216,7 +223,7 @@ function ChatView({ chat }: { chat: ChatSnapshot }) {
           </form>
           <p className="mx-auto mt-2 max-w-3xl text-center text-xs text-ink-soft">
             {settings?.autonomousMode ? "Autonomous mode" : "Step-by-step approval"} · {settings?.dryRun ? "Dry-run preview ON · " : ""}
-            {settings?.model} · up to {settings?.maxParallel} helpers at once
+            {brainLine(settings)} · up to {settings?.maxParallel} helpers at once
           </p>
         </div>
 
@@ -233,6 +240,12 @@ function ChatView({ chat }: { chat: ChatSnapshot }) {
       inputRef.current?.setSelectionRange(14, 14);
     }, 0);
   }
+}
+
+const BRAIN_NAMES = { groq: "Groq", mistral: "Mistral", gemini: "Gemini", ollama: "Ollama" } as const;
+function brainLine(s: ReturnType<typeof useStore.getState>["settings"]) {
+  const on = s?.providerOrder.filter((p) => s.providerKeys[p]) ?? [];
+  return on.length ? `AI: ${on.map((p) => BRAIN_NAMES[p]).join(" → ")}` : "No AI connected";
 }
 
 const IDLE = { phase: "idle", step: 0, maxSteps: 0 } as const;

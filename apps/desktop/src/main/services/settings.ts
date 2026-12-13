@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { rename, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import type { Helper, Settings } from "../../shared/types";
+import type { Helper, ProviderId, Settings } from "../../shared/types";
 
 const DEFAULT_HELPERS: Helper[] = [
   { id: "mugsy", name: "Mugsy", variant: "terracotta", specialty: "general", instructions: "" },
@@ -15,6 +15,10 @@ const DEFAULT_HELPERS: Helper[] = [
 export const defaultSettings = (): Settings => ({
   theme: "system",
   model: "openai/gpt-oss-120b",
+  providerOrder: ["groq", "mistral", "gemini", "ollama"],
+  useOllama: false,
+  ollamaUrl: "http://localhost:11434/v1",
+  ollamaModel: "",
   autonomousMode: true,
   confirmHighRisk: true,
   dryRun: false,
@@ -34,6 +38,13 @@ export const defaultSettings = (): Settings => ({
   },
   helpers: DEFAULT_HELPERS,
 });
+
+const ALL_PROVIDERS: ProviderId[] = ["groq", "mistral", "gemini", "ollama"];
+/** every provider exactly once, keeping the user's order */
+function fixOrder(order: unknown): ProviderId[] {
+  const valid = (Array.isArray(order) ? order : []).filter((p): p is ProviderId => ALL_PROVIDERS.includes(p as ProviderId));
+  return [...new Set([...valid, ...ALL_PROVIDERS])];
+}
 
 const file = () => join(app.getPath("userData"), "settings.json");
 
@@ -55,6 +66,7 @@ export function getSettings(): Settings {
         email: { ...defaults.email, ...(saved.email ?? {}) },
         helpers: saved.helpers?.length ? saved.helpers : defaults.helpers,
       };
+      cache.providerOrder = fixOrder(cache.providerOrder);
     } else {
       cache = defaults;
     }
@@ -74,6 +86,7 @@ export async function updateSettings(patch: Partial<Settings>): Promise<Settings
   next.maxSteps = Math.min(60, Math.max(1, Math.round(next.maxSteps || 15)));
   next.maxParallel = Math.min(6, Math.max(1, Math.round(next.maxParallel || 3)));
   if (!next.helpers.length) next.helpers = defaultSettings().helpers;
+  next.providerOrder = fixOrder(next.providerOrder);
   cache = next;
   const tmp = file() + ".tmp";
   await writeFile(tmp, JSON.stringify(next, null, 2), "utf8");

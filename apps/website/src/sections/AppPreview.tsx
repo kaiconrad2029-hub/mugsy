@@ -302,7 +302,7 @@ export function AppPreview() {
                   ["auto", "Autonomous Mode", "No pop-up on every step"],
                   ["risk", "Confirm High-Risk Actions", "Deleting, sending email, checkout"],
                   ["dry", "Dry-Run Preview", "Review file changes first"],
-                  ["saver", "Token Saver", "Stay inside Groq's free limits"],
+                  ["saver", "Token Saver", "Make free AI limits last longer"],
                 ] as const
               ).map(([k, label, hint]) => (
                 <button

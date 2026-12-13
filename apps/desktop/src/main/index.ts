@@ -1,8 +1,9 @@
 import { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell } from "electron";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import type { AppEvent, EmailSettings, Rect, SavedSiteInput, SecretName, Settings, SettingsView, ThemeMode } from "../shared/types";
-import { testGroq, Workers } from "./agent/loop";
+import type { AppEvent, EmailSettings, ProviderId, Rect, SavedSiteInput, SecretName, Settings, SettingsView, ThemeMode } from "../shared/types";
+import { providerReady, testProvider } from "./agent/brain";
+import { Workers } from "./agent/loop";
 import { applyPlannedOps } from "./agent/tools/files";
 import { ChatHub } from "./services/chats";
 import { detectProvider, testEmail } from "./services/email";
@@ -26,7 +27,13 @@ browsers.onNote = (chatId, text) => hub.get(chatId)?.note(text);
 async function view(s: Settings = getSettings()): Promise<SettingsView> {
   return {
     ...s,
-    hasGroqKey: hasSecret("groqKey") || Boolean(process.env.GROQ_API_KEY),
+    hasBrain: s.providerOrder.some((p) => providerReady(p, s)),
+    providerKeys: {
+      groq: providerReady("groq", s),
+      mistral: providerReady("mistral", s),
+      gemini: providerReady("gemini", s),
+      ollama: s.useOllama,
+    },
     hasEmailPassword: hasSecret("emailPassword"),
     vault: await vaultStatus(),
     platform: process.platform,
@@ -101,12 +108,15 @@ function registerIpc() {
 
   /* secrets: write-only from the renderer's point of view */
   ipcMain.handle("secrets:set", async (_e, name: SecretName, value: string) => {
-    if (name !== "groqKey" && name !== "emailPassword") throw new Error("Unknown secret");
+    if (!["groqKey", "mistralKey", "geminiKey", "emailPassword"].includes(name)) throw new Error("Unknown secret");
     await setSecret(name, value);
     return view();
   });
 
-  ipcMain.handle("groq:test", async (_e, candidateKey?: string) => testGroq(candidateKey || (await getSecret("groqKey")) || undefined));
+  ipcMain.handle("brain:test", (_e, provider: ProviderId, candidateKey?: string) => {
+    if (!["groq", "mistral", "gemini", "ollama"].includes(provider)) throw new Error("Unknown AI service");
+    return testProvider(provider, candidateKey ? String(candidateKey) : undefined);
+  });
 
   /* email: detect → connect → test */
   ipcMain.handle("email:detect", (_e, address: string) => detectProvider(String(address)));

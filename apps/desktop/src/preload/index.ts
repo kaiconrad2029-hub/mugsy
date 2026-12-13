@@ -5,7 +5,8 @@ import type {
   ChatSnapshot,
   EmailProviderInfo,
   EmailSettings,
-  GroqTestResult,
+  ProviderId,
+  BrainTestResult,
   Rect,
   SavedSite,
   SavedSiteInput,
@@ -27,8 +28,9 @@ const api = {
   secrets: {
     set: (name: SecretName, value: string): Promise<SettingsView> => ipcRenderer.invoke("secrets:set", name, value),
   },
-  groq: {
-    test: (candidateKey?: string): Promise<GroqTestResult> => ipcRenderer.invoke("groq:test", candidateKey),
+  brain: {
+    /** test a service with a new key (or the saved one) and list its models */
+    test: (provider: ProviderId, candidateKey?: string): Promise<BrainTestResult> => ipcRenderer.invoke("brain:test", provider, candidateKey),
   },
   email: {
     detect: (address: string): Promise<EmailProviderInfo> => ipcRenderer.invoke("email:detect", address),

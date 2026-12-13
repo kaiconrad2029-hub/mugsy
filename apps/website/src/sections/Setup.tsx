@@ -9,8 +9,8 @@ const STEPS = [
   },
   {
     icon: <IconBean size={34} />,
-    title: "Paste your free Groq key",
-    body: "Create a key at console.groq.com/keys, then paste it in Settings. Mugsy encrypts it in your OS vault.",
+    title: "Connect a free AI",
+    body: "In Settings → AI brain, grab a free key from Groq, Mistral or Gemini and paste it in. Add two and Mugsy switches when one runs out. Keys are encrypted in your OS vault.",
   },
   {
     icon: <IconMugs size={34} />,

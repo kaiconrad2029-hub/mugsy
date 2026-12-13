@@ -84,7 +84,7 @@ export function Control() {
     { icon: <IconMokaPot size={36} />, title: "Autonomous Mode", body: "On by default — reading, sorting and browsing just happen. No pop-up every five seconds." },
     { icon: <IconHotCup size={36} />, title: "High-risk checks", body: "A single, clear OK before permanent deletes, sending email or checkout pages. Toggle it off if you like." },
     { icon: <IconTaste size={36} />, title: "Dry-Run Preview", body: "See every planned move and deletion first, then apply them all with one click." },
-    { icon: <IconTipJar size={36} />, title: "Token Saver", body: "A step cap, compact snapshots and trimmed history keep you well inside Groq's free limits." },
+    { icon: <IconTipJar size={36} />, title: "Token Saver", body: "A step cap, compact snapshots and trimmed history make free AI plans last much longer." },
   ];
   return (
     <section className="border-y-[3px] border-outline bg-card">

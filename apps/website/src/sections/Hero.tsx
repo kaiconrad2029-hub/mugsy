@@ -28,8 +28,8 @@ export function Hero() {
             Your cozy little <span className="whitespace-nowrap text-accent">AI helper</span> for files, email &amp; the web.
           </h1>
           <p className="mx-auto mt-6 max-w-2xl text-lg text-ink-soft md:text-xl">
-            Pick a coffee-mug helper, tell it what you need, and Mugsy tidies your folders, cleans your inbox and browses websites for you — powered by your own
-            free Groq key.
+            Pick a coffee-mug helper, tell it what you need, and Mugsy tidies your folders, cleans your inbox and browses websites for you — powered by free AI
+            plans you connect yourself.
           </p>
         </div>
         <div id="download" className="mt-8 flex scroll-mt-28 justify-center">
