@@ -4,7 +4,9 @@
  * with stable file names, so the "latest/download" links always work.
  */
 export const GITHUB_REPO = "kaiconrad2029-hub/mugsy";
-export const VERSION = "0.1.1";
+declare const __APP_VERSION__: string;
+/** read from apps/desktop/package.json at build time (see vite.config.ts) */
+export const VERSION = __APP_VERSION__;
 
 const latest = (file: string) => `https://github.com/${GITHUB_REPO}/releases/latest/download/${file}`;
 
