@@ -1,0 +1,24 @@
+{
+  "name": "mugsy-monorepo",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Mugsy — a free, open-source desktop AI automation assistant with coffee-mug helpers.",
+  "license": "MIT",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev:desktop": "npm run dev -w @mugsy/desktop",
+    "dev:website": "npm run dev -w @mugsy/website",
+    "build:website": "npm run build -w @mugsy/website",
+    "build:desktop": "npm run build -w @mugsy/desktop",
+    "dist:win": "npm run dist:win -w @mugsy/desktop",
+    "dist:mac": "npm run dist:mac -w @mugsy/desktop",
+    "dist:linux": "npm run dist:linux -w @mugsy/desktop",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

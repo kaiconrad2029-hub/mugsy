@@ -1,0 +1,41 @@
+# Builds the free Mugsy installers on all three OSes and uploads them to a
+# GitHub Release whenever you push a tag like v0.1.0:
+#   git tag v0.1.0 && git push origin v0.1.0
+name: Release desktop installers
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: --win
+          - os: macos-latest
+            target: --mac
+          - os: ubuntu-latest
+            target: --linux
+    runs-on: ${{ matrix.os }}
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build -w @mugsy/desktop
+      - name: Build & publish installer
+        working-directory: apps/desktop
+        run: npx electron-builder ${{ matrix.target }} --publish always

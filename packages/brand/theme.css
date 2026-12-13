@@ -1,0 +1,225 @@
+/*
+ * Mugsy brand theme for Tailwind CSS v4.
+ * Import AFTER `@import "tailwindcss";` in each app's entry CSS.
+ *
+ *   Light  = "Warm Latte"          Dark = "Deep Espresso Roast"
+ *   Accent = Glowing Burnt Orange  (#D96B27, hover #C25A1B)
+ *
+ * Theme mode: the `.dark` class on <html> drives dark mode. `applyTheme()` in
+ * src/theme.ts sets it from System (prefers-color-scheme) / Light / Dark.
+ */
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ---------- Semantic tokens (switch with theme) ---------- */
+:root {
+  color-scheme: light;
+  --mg-canvas: #f6efea;        /* warm oat milk */
+  --mg-card: #fffdfb;          /* creamy foam white */
+  --mg-sunken: #efe5dc;        /* steamed milk */
+  --mg-line: #d8c7b8;          /* soft latte border */
+  --mg-outline: #231a16;       /* crisp espresso outline */
+  --mg-ink: #231a16;           /* deep espresso roast */
+  --mg-ink-soft: #6e5d53;      /* roasted mocha */
+  --mg-accent: #d96b27;
+  --mg-accent-hover: #c25a1b;
+  --mg-accent-soft: rgba(217, 107, 39, 0.15);
+  --mg-on-accent: #ffffff;
+  --mg-shadow-color: 92 58 34;
+  --mg-visor: #2a1712;
+  /* illustrated icon inks */
+  --mg-icon-line: #231a16;
+  --mg-icon-fill: #fff6ec;
+  --mg-icon-latte: #e8d5c2;
+  --mg-icon-mocha: #8a6a55;
+}
+
+.dark {
+  color-scheme: dark;
+  --mg-canvas: #1a1411;        /* rich dark espresso */
+  --mg-card: #251d19;          /* dark roast mocha */
+  --mg-sunken: #1f1815;
+  --mg-line: #46362e;
+  --mg-outline: #46362e;
+  --mg-ink: #f5ede6;           /* warm cream */
+  --mg-ink-soft: #b8a699;      /* latte foam */
+  --mg-accent: #d96b27;
+  --mg-accent-hover: #c25a1b;
+  --mg-accent-soft: rgba(217, 107, 39, 0.15);
+  --mg-on-accent: #ffffff;
+  --mg-shadow-color: 0 0 0;
+  --mg-visor: #140c09;
+  --mg-icon-line: #e9dcd0;
+  --mg-icon-fill: #3a2d26;
+  --mg-icon-latte: #5a463b;
+  --mg-icon-mocha: #b8a699;
+}
+
+@theme inline {
+  --color-canvas: var(--mg-canvas);
+  --color-card: var(--mg-card);
+  --color-sunken: var(--mg-sunken);
+  --color-line: var(--mg-line);
+  --color-outline: var(--mg-outline);
+  --color-ink: var(--mg-ink);
+  --color-ink-soft: var(--mg-ink-soft);
+  --color-accent: var(--mg-accent);
+  --color-accent-hover: var(--mg-accent-hover);
+  --color-accent-soft: var(--mg-accent-soft);
+  --color-on-accent: var(--mg-on-accent);
+  --color-visor: var(--mg-visor);
+}
+
+/* ---------- Static palette ---------- */
+@theme {
+  --color-espresso-950: #1a1411;
+  --color-espresso-900: #231a16;
+  --color-espresso-800: #251d19;
+  --color-espresso-700: #46362e;
+  --color-mocha-500: #6e5d53;
+  --color-foam-300: #b8a699;
+  --color-latte-200: #d8c7b8;
+  --color-latte-100: #f6efea;
+  --color-cream-50: #fffdfb;
+  --color-cream-100: #f5ede6;
+  --color-oat: #efe3d6;
+  --color-diner: #c6ae96;
+  --color-terracotta: #d96b27;
+  --color-terracotta-600: #c25a1b;
+  --color-glow: #ff9a4d;
+
+  --font-sans: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", "Nunito Variable", "Nunito", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Nunito Variable", "Nunito", "Plus Jakarta Sans Variable", ui-rounded, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --radius-4xl: 2rem;
+
+  --shadow-soft: 0 2px 0 0 rgb(var(--mg-shadow-color) / 0.08), 0 12px 28px -12px rgb(var(--mg-shadow-color) / 0.35);
+  --shadow-pop: 3px 3px 0 0 var(--mg-outline);
+  --shadow-pop-sm: 2px 2px 0 0 var(--mg-outline);
+  --shadow-glow: 0 0 0 4px var(--mg-accent-soft);
+
+  --animate-float: mug-float 5s ease-in-out infinite;
+  --animate-pop-in: pop-in 0.28s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+
+  @keyframes mug-float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-6px); }
+  }
+  @keyframes pop-in {
+    from { opacity: 0; transform: translateY(6px) scale(0.97); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+}
+
+/* ---------- Base ---------- */
+@layer base {
+  html,
+  body {
+    @apply bg-canvas text-ink font-sans antialiased;
+  }
+  h1, h2, h3, h4 {
+    @apply font-display tracking-tight;
+  }
+  code, kbd, pre, .font-path {
+    @apply font-mono;
+  }
+  ::selection {
+    background: var(--mg-accent-soft);
+  }
+  :focus-visible {
+    outline: 2.5px solid var(--mg-accent);
+    outline-offset: 2px;
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--mg-line) transparent;
+  }
+}
+
+/* ---------- Reusable component classes ---------- */
+@layer components {
+  .mg-card {
+    @apply rounded-3xl border-2 border-line bg-card shadow-soft;
+  }
+  .mg-card-strong {
+    @apply rounded-3xl border-2 border-outline bg-card shadow-pop;
+  }
+  .mg-btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-2xl border-2 border-outline bg-card px-4 py-2.5 font-semibold text-ink shadow-pop-sm transition
+      hover:-translate-y-0.5 hover:shadow-pop active:translate-y-0 active:shadow-none disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .mg-btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-2xl border-2 border-espresso-900 bg-accent px-4 py-2.5 font-bold text-on-accent shadow-pop-sm transition
+      hover:-translate-y-0.5 hover:bg-accent-hover hover:shadow-pop active:translate-y-0 active:shadow-none disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .mg-btn-ghost {
+    @apply inline-flex items-center gap-2 rounded-2xl px-3 py-2 font-semibold text-ink-soft transition hover:bg-accent-soft hover:text-ink;
+  }
+  .mg-input {
+    @apply w-full rounded-2xl border-2 border-line bg-card px-4 py-2.5 text-ink placeholder:text-ink-soft/60 transition
+      focus:border-accent focus:shadow-glow focus:outline-none;
+  }
+  .mg-label {
+    @apply mb-1.5 block text-sm font-bold text-ink;
+  }
+  .mg-hint {
+    @apply text-xs text-ink-soft;
+  }
+  .mg-badge {
+    @apply inline-flex items-center gap-1.5 rounded-full border-2 border-line bg-sunken px-2.5 py-0.5 text-xs font-bold text-ink-soft;
+  }
+  .mg-badge-live {
+    @apply inline-flex items-center gap-1.5 rounded-full bg-accent px-2.5 py-0.5 text-xs font-bold text-on-accent;
+  }
+}
+
+/* ============================================================
+   Mug Helper eyes & moods (see src/MugHelperAvatar.tsx)
+   ============================================================ */
+.mug-avatar { overflow: visible; }
+.mug-avatar .mug-body,
+.mug-avatar .mug-eye,
+.mug-avatar .mug-eyes { transform-box: fill-box; transform-origin: center; }
+.mug-avatar .mug-body { transform-origin: 50% 100%; }
+
+/* eyes glide to new positions and morph to new shapes */
+.mug-avatar .mug-eye-pos { transition: transform 0.38s cubic-bezier(0.34, 1.4, 0.64, 1); }
+.mug-avatar .mug-eye path { transition: d 0.32s cubic-bezier(0.34, 1.3, 0.64, 1); }
+.mug-avatar .mug-visor-glow { transition: opacity 0.4s ease; opacity: 0.72; }
+
+/* dark mugs get a whisper of rim light on espresso backgrounds */
+.dark .mug-avatar .mug-art { filter: drop-shadow(0 0 1.2px rgb(245 237 230 / 0.35)); }
+
+@keyframes mug-blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.08); } }
+@keyframes mug-blink-double { 0%, 86%, 92%, 100% { transform: scaleY(1); } 89%, 95% { transform: scaleY(0.08); } }
+@keyframes mug-look { 0%, 100% { transform: translateX(0); } 20%, 38% { transform: translateX(-7px); } 60%, 78% { transform: translateX(7px); } }
+@keyframes mug-scan { 0% { transform: translateX(-6px); } 70% { transform: translateX(8px); } 78% { transform: translateX(8px); } 100% { transform: translateX(-6px); } }
+@keyframes mug-ponder { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(-4px, 2px); } }
+@keyframes mug-glow-pulse { 0%, 100% { opacity: 0.6; } 50% { opacity: 1; } }
+@keyframes mug-breathe { 0%, 100% { opacity: 0.35; } 50% { opacity: 0.75; } }
+@keyframes mug-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+@keyframes mug-hop { 0%, 100% { transform: translateY(0) scale(1, 1); } 30% { transform: translateY(-14px) scale(0.98, 1.03); } 55% { transform: translateY(0) scale(1.03, 0.97); } 70% { transform: translateY(-5px); } }
+@keyframes mug-shake { 0%, 100% { transform: translateX(0) rotate(0); } 20% { transform: translateX(-4px) rotate(-2deg); } 40% { transform: translateX(4px) rotate(2deg); } 60% { transform: translateX(-3px) rotate(-1deg); } 80% { transform: translateX(2px); } }
+@keyframes mug-eye-fade { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+
+.mug-s-idle .mug-eye { animation: mug-blink 4.8s ease-in-out infinite; }
+.mug-s-listening .mug-eye { animation: mug-blink-double 5.5s ease-in-out infinite; }
+.mug-s-thinking .mug-eyes { animation: mug-ponder 2.2s ease-in-out infinite; }
+.mug-s-thinking .mug-visor-glow { animation: mug-glow-pulse 1.3s ease-in-out infinite; }
+.mug-s-reading .mug-eyes { animation: mug-scan 1.6s ease-in-out infinite; }
+.mug-s-working .mug-eyes { animation: mug-look 2.2s ease-in-out infinite; }
+.mug-s-working .mug-eye { animation: mug-blink 3.6s ease-in-out infinite; }
+.mug-s-waiting .mug-body { animation: mug-bob 1.4s ease-in-out infinite; }
+.mug-s-waiting .mug-eye { animation: mug-blink 2.8s ease-in-out infinite; }
+.mug-s-waiting .mug-visor-glow { animation: mug-glow-pulse 1.4s ease-in-out infinite; }
+.mug-s-happy .mug-body { animation: mug-hop 0.9s ease-out 2; }
+.mug-s-happy .mug-visor-glow { opacity: 1; }
+.mug-s-error .mug-body { animation: mug-shake 0.55s ease-in-out 1; }
+.mug-s-error .mug-eyes { animation: mug-eye-fade 2.4s ease-in-out infinite; }
+.mug-s-sleepy .mug-visor-glow { animation: mug-breathe 3.6s ease-in-out infinite; }
+.mug-s-sleepy .mug-eyes { opacity: 0.75; }
+
+@media (prefers-reduced-motion: reduce) {
+  .mug-avatar *, .animate-float { animation: none !important; transition: none !important; }
+}

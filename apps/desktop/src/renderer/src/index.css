@@ -1,0 +1,27 @@
+@import "@fontsource-variable/plus-jakarta-sans";
+@import "@fontsource-variable/nunito";
+@import "@fontsource-variable/jetbrains-mono";
+@import "tailwindcss";
+@import "../../../../../packages/brand/theme.css";
+@source "../../../../../packages/brand/src";
+
+html,
+body,
+#root {
+  height: 100%;
+  overflow: hidden;
+}
+
+/* macOS hidden-inset title bar: let the sidebar top act as a drag region */
+.drag {
+  -webkit-app-region: drag;
+}
+.no-drag {
+  -webkit-app-region: no-drag;
+}
+
+/* subtle coffee-bean dot pattern used behind the greeting banner */
+.bean-pattern {
+  background-image: radial-gradient(rgb(217 107 39 / 0.12) 1.5px, transparent 1.6px);
+  background-size: 18px 18px;
+}
