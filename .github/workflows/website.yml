@@ -1,11 +1,9 @@
-# Deploys apps/website to GitHub Pages (free) on every push to main.
-# One-time setup: repo Settings → Pages → Source: "GitHub Actions".
+# OPTIONAL: deploys apps/website to GitHub Pages instead of Netlify.
+# One-time setup: repo Settings → Pages → Source: "GitHub Actions", then run this workflow
+# from the Actions tab (or change `on:` below to also run on every push to main).
 name: Deploy website to GitHub Pages
 
 on:
-  push:
-    branches: [main]
-    paths: ["apps/website/**", "packages/brand/**", ".github/workflows/website.yml"]
   workflow_dispatch:
 
 permissions:

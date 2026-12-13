@@ -39,8 +39,10 @@ mac:
     - target: dmg
       arch: [arm64, x64]
   artifactName: Mugsy-mac-${arch}.${ext}
-  # Unsigned community build: users right-click → Open the first time.
-  identity: null
+  # Free "ad-hoc" signature (no paid Apple certificate). Without any signature, Apple Silicon Macs
+  # report the app as "damaged"; with it, users just right-click → Open the first time.
+  identity: "-"
+  hardenedRuntime: false
 
 linux:
   executableName: mugsy
