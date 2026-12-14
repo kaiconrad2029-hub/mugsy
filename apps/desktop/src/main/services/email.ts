@@ -6,7 +6,7 @@ import { ImapFlow, type ListResponse } from "imapflow";
 import { simpleParser } from "mailparser";
 import nodemailer from "nodemailer";
 import { promises as dns } from "node:dns";
-import type { EmailProviderInfo, TestResult } from "../../shared/types";
+import type { EmailAccount, EmailProviderInfo, TestResult } from "../../shared/types";
 import { getSettings } from "./settings";
 import { getSecret } from "./vault";
 
@@ -30,7 +30,7 @@ const ssl = (imap: string, smtp: string, smtpPort = 465): Servers => ({
   smtpSecure: smtpPort === 465,
 });
 
-/** Providers Mugsy knows, with the exact page where you make an app password. */
+/** Providers Muggo knows, with the exact page where you make an app password. */
 export const PROVIDERS: Record<string, Provider> = {
   gmail: {
     id: "gmail",
@@ -40,7 +40,7 @@ export const PROVIDERS: Record<string, Provider> = {
     appPasswordUrl: "https://myaccount.google.com/apppasswords",
     steps: [
       "Turn on 2-Step Verification for your Google Account (Google only offers app passwords after that).",
-      "Open the App passwords page, type “Mugsy” as the name and click Create.",
+      "Open the App passwords page, type “Muggo” as the name and click Create.",
       "Copy the 16-letter password Google shows and paste it below.",
     ],
     note: "School and work Google accounts usually can't make app passwords — use a personal Gmail.",
@@ -51,7 +51,7 @@ export const PROVIDERS: Record<string, Provider> = {
     name: "Yahoo Mail",
     supported: true,
     appPasswordUrl: "https://login.yahoo.com/account/security/app-passwords/list",
-    steps: ["Open Yahoo's app passwords page.", "Click Generate app password, name it “Mugsy”.", "Copy the password and paste it below."],
+    steps: ["Open Yahoo's app passwords page.", "Click Generate app password, name it “Muggo”.", "Copy the password and paste it below."],
     servers: ssl("imap.mail.yahoo.com", "smtp.mail.yahoo.com"),
   },
   aol: {
@@ -59,7 +59,7 @@ export const PROVIDERS: Record<string, Provider> = {
     name: "AOL Mail",
     supported: true,
     appPasswordUrl: "https://login.aol.com/account/security",
-    steps: ["Open AOL Account Security.", "Choose Generate app password, name it “Mugsy”.", "Copy the password and paste it below."],
+    steps: ["Open AOL Account Security.", "Choose Generate app password, name it “Muggo”.", "Copy the password and paste it below."],
     servers: ssl("imap.aol.com", "smtp.aol.com"),
   },
   icloud: {
@@ -69,7 +69,7 @@ export const PROVIDERS: Record<string, Provider> = {
     appPasswordUrl: "https://account.apple.com/account/manage",
     steps: [
       "Sign in to your Apple Account page.",
-      "Under Sign-In and Security choose App-Specific Passwords, then +, and name it “Mugsy”.",
+      "Under Sign-In and Security choose App-Specific Passwords, then +, and name it “Muggo”.",
       "Copy the password and paste it below.",
     ],
     servers: ssl("imap.mail.me.com", "smtp.mail.me.com", 587),
@@ -79,7 +79,7 @@ export const PROVIDERS: Record<string, Provider> = {
     name: "Fastmail",
     supported: true,
     appPasswordUrl: "https://app.fastmail.com/settings/security/apps",
-    steps: ["Open Settings → Privacy & Security → Manage app passwords.", "Create a new one for “Mugsy” with IMAP + SMTP access.", "Copy it and paste it below."],
+    steps: ["Open Settings → Privacy & Security → Manage app passwords.", "Create a new one for “Muggo” with IMAP + SMTP access.", "Copy it and paste it below."],
     servers: ssl("imap.fastmail.com", "smtp.fastmail.com"),
   },
   zoho: {
@@ -87,7 +87,7 @@ export const PROVIDERS: Record<string, Provider> = {
     name: "Zoho Mail",
     supported: true,
     appPasswordUrl: "https://accounts.zoho.com/home#security/app_password",
-    steps: ["Open Zoho Accounts → Security → App Passwords.", "Generate a new password named “Mugsy”.", "Copy it and paste it below."],
+    steps: ["Open Zoho Accounts → Security → App Passwords.", "Generate a new password named “Muggo”.", "Copy it and paste it below."],
     servers: ssl("imap.zoho.com", "smtp.zoho.com"),
   },
   outlook: {
@@ -96,7 +96,7 @@ export const PROVIDERS: Record<string, Provider> = {
     supported: false,
     steps: [],
     note:
-      "Microsoft no longer lets mail apps sign in to Outlook.com, Hotmail or Live with a password or app password — they require “Sign in with Microsoft”, which this version of Mugsy doesn't have yet. A Gmail, Yahoo or iCloud address works today.",
+      "Microsoft no longer lets mail apps sign in to Outlook.com, Hotmail or Live with a password or app password — they require “Sign in with Microsoft”, which this version of Muggo doesn't have yet. A Gmail, Yahoo or iCloud address works today.",
     servers: { imapHost: "outlook.office365.com", imapPort: 993, imapSecure: true, smtpHost: "smtp.office365.com", smtpPort: 587, smtpSecure: false },
   },
   proton: {
@@ -174,17 +174,31 @@ export async function detectProvider(address: string): Promise<EmailProviderInfo
   };
 }
 
-async function creds() {
-  const cfg = getSettings().email;
-  const pass = await getSecret("emailPassword");
-  if (!cfg.user || !pass) {
-    throw new Error("Email isn't set up yet. Ask the user to open Email Setup and add their address + app password.");
+/** The account to use: by address (or id). With one account, it's that one. */
+export function resolveAccount(account?: string): EmailAccount {
+  const all = getSettings().emailAccounts;
+  if (!all.length) throw new Error("Email isn't set up yet. Ask the user to open Email in Muggo and connect an account.");
+  if (!account) {
+    if (all.length === 1) return all[0];
+    throw new Error(`Several email accounts are connected (${all.map((a) => a.user).join(", ")}). Say which one with "account".`);
   }
+  const want = account.trim().toLowerCase();
+  const hit = all.find((a) => a.user.toLowerCase() === want || a.id === account) ?? all.find((a) => a.user.toLowerCase().startsWith(want.split("@")[0] + "@"));
+  if (!hit) throw new Error(`No connected email account "${account}". Connected: ${all.map((a) => a.user).join(", ")}.`);
+  return hit;
+}
+
+export const accountAddresses = () => getSettings().emailAccounts.map((a) => a.user);
+
+async function creds(account?: string) {
+  const cfg = resolveAccount(account);
+  const pass = await getSecret(`emailPassword:${cfg.id}`);
+  if (!pass) throw new Error(`The password for ${cfg.user} is missing. Ask the user to reconnect it in Email.`);
   return { cfg, pass };
 }
 
-async function withImap<T>(fn: (c: ImapFlow) => Promise<T>): Promise<T> {
-  const { cfg, pass } = await creds();
+async function withImap<T>(account: string | undefined, fn: (c: ImapFlow) => Promise<T>): Promise<T> {
+  const { cfg, pass } = await creds(account);
   const client = new ImapFlow({
     host: cfg.imapHost,
     port: cfg.imapPort,
@@ -218,8 +232,8 @@ async function findSpecial(c: ImapFlow, use: "\\Trash" | "\\Junk" | "\\Archive")
   throw new Error(`Couldn't find a ${use.slice(1)} folder on this account.`);
 }
 
-export async function listUnread(limit = 15, folder = "INBOX"): Promise<{ total: number; emails: EmailSummary[] }> {
-  return withImap(async (c) => {
+export async function listUnread(account: string | undefined, limit = 15, folder = "INBOX"): Promise<{ total: number; emails: EmailSummary[] }> {
+  return withImap(account, async (c) => {
     const lock = await c.getMailboxLock(folder);
     try {
       const found = await c.search({ seen: false }, { uid: true });
@@ -253,8 +267,8 @@ export async function listUnread(limit = 15, folder = "INBOX"): Promise<{ total:
   });
 }
 
-export async function readEmail(uid: number, folder = "INBOX", maxChars = 6000) {
-  return withImap(async (c) => {
+export async function readEmail(account: string | undefined, uid: number, folder = "INBOX", maxChars = 6000) {
+  return withImap(account, async (c) => {
     const lock = await c.getMailboxLock(folder);
     try {
       const m = await c.fetchOne(String(uid), { uid: true, source: true, envelope: true }, { uid: true });
@@ -277,12 +291,12 @@ export async function readEmail(uid: number, folder = "INBOX", maxChars = 6000) 
   });
 }
 
-export async function listFolders() {
-  return withImap(async (c) => (await c.list()).map((b) => (b.specialUse ? `${b.path} (${b.specialUse})` : b.path)));
+export async function listFolders(account?: string) {
+  return withImap(account, async (c) => (await c.list()).map((b) => (b.specialUse ? `${b.path} (${b.specialUse})` : b.path)));
 }
 
-export async function moveEmails(uids: number[], destination: string, folder = "INBOX") {
-  return withImap(async (c) => {
+export async function moveEmails(account: string | undefined, uids: number[], destination: string, folder = "INBOX") {
+  return withImap(account, async (c) => {
     const lock = await c.getMailboxLock(folder);
     try {
       const target =
@@ -298,8 +312,8 @@ export async function moveEmails(uids: number[], destination: string, folder = "
   });
 }
 
-export async function copyEmails(uids: number[], destination: string, folder = "INBOX") {
-  return withImap(async (c) => {
+export async function copyEmails(account: string | undefined, uids: number[], destination: string, folder = "INBOX") {
+  return withImap(account, async (c) => {
     const lock = await c.getMailboxLock(folder);
     try {
       const boxes = await c.list();
@@ -312,8 +326,8 @@ export async function copyEmails(uids: number[], destination: string, folder = "
   });
 }
 
-export async function markRead(uids: number[], folder = "INBOX") {
-  return withImap(async (c) => {
+export async function markRead(account: string | undefined, uids: number[], folder = "INBOX") {
+  return withImap(account, async (c) => {
     const lock = await c.getMailboxLock(folder);
     try {
       await c.messageFlagsAdd(uids, ["\\Seen"], { uid: true });
@@ -323,8 +337,8 @@ export async function markRead(uids: number[], folder = "INBOX") {
   });
 }
 
-export async function sendEmail(opts: { to: string; subject: string; body: string; inReplyTo?: string; cc?: string }) {
-  const { cfg, pass } = await creds();
+export async function sendEmail(account: string | undefined, opts: { to: string; subject: string; body: string; inReplyTo?: string; cc?: string }) {
+  const { cfg, pass } = await creds(account);
   const transport = nodemailer.createTransport({
     host: cfg.smtpHost,
     port: cfg.smtpPort,
@@ -343,10 +357,10 @@ export async function sendEmail(opts: { to: string; subject: string; body: strin
   return info.messageId;
 }
 
-export async function testEmail(): Promise<TestResult> {
+export async function testEmail(account?: string): Promise<TestResult> {
   try {
-    const { cfg, pass } = await creds();
-    const count = await withImap(async (c) => {
+    const { cfg, pass } = await creds(account);
+    const count = await withImap(account, async (c) => {
       const status = await c.status("INBOX", { unseen: true, messages: true });
       return status || { messages: undefined, unseen: undefined };
     });

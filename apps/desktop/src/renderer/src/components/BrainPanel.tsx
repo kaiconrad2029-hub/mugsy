@@ -21,7 +21,7 @@ interface Meta {
 const FREE: Record<FreeId, Meta> = {
   groq: {
     name: "Groq",
-    blurb: "Very fast and free. Each model has its own small daily allowance — Mugsy uses Groq's models one after another.",
+    blurb: "Very fast and free. Each model has its own small daily allowance — Muggo uses Groq's models one after another.",
     steps: "Sign in at console.groq.com → API Keys → Create API Key, then paste it here.",
     keyUrl: "https://console.groq.com/keys",
     keyLabel: "Get a free Groq key",
@@ -64,7 +64,7 @@ export function BrainPanel() {
   return (
     <Panel
       title="AI brain"
-      subtitle="Connect as many AIs as you like — your ChatGPT plan, AI apps like Claude, Antigravity, Copilot or Kimi, or any API key. When one runs out, Mugsy hands the task to the next one."
+      subtitle="Connect as many AIs as you like — your ChatGPT plan, AI apps like Claude, Antigravity, Copilot or Kimi, or any API key. When one runs out, Muggo hands the task to the next one."
       icon={<IconBean size={30} />}
       actions={<span className={connected.length ? "mg-badge-live" : "mg-badge"}>{connected.length ? `${connected.length} connected` : "None yet"}</span>}
     >
@@ -74,11 +74,11 @@ export function BrainPanel() {
         <ChatGptCard />
       </Section>
 
-      <Section title="AI apps" hint="Run an AI company's own app inside Mugsy and sign in with your account — no API key needed.">
+      <Section title="AI apps" hint="Run an AI company's own app inside Muggo and sign in with your account — no API key needed.">
         <AiAppsSection />
       </Section>
 
-      <Section title="Paste any API key" hint="From any AI service. Mugsy works out which one it is.">
+      <Section title="Paste any API key" hint="From any AI service. Muggo works out which one it is.">
         <ApiKeysSection />
       </Section>
 
@@ -94,7 +94,7 @@ export function BrainPanel() {
         <summary className="cursor-pointer font-bold text-ink-soft">Why can't I just sign in with Claude or Antigravity like ChatGPT?</summary>
         <p className="mt-2 text-ink-soft">
           Anthropic and Google don't let other apps reuse a Claude or Antigravity sign-in — people who did that had their access suspended. What they do allow is running
-          their own official app from another program, so that's how Mugsy does it: add “Claude Agent” or “Google Antigravity” under AI apps and sign in there. Anthropic
+          their own official app from another program, so that's how Muggo does it: add “Claude Agent” or “Google Antigravity” under AI apps and sign in there. Anthropic
           counts Claude used this way separately from your Claude plan.
         </p>
       </details>
@@ -112,7 +112,7 @@ function Section({ title, hint, children }: { title: string; hint: string; child
   );
 }
 
-/** Everything connected, in the order Mugsy tries it. */
+/** Everything connected, in the order Muggo tries it. */
 function OrderList() {
   const settings = useStore((s) => s.settings)!;
   const setSettings = useStore((s) => s.setSettings);
@@ -141,7 +141,7 @@ function OrderList() {
 
   return (
     <div>
-      <h3 className="text-xs font-extrabold uppercase tracking-wider text-ink-soft">Your AI, in the order Mugsy uses it</h3>
+      <h3 className="text-xs font-extrabold uppercase tracking-wider text-ink-soft">Your AI, in the order Muggo uses it</h3>
       <ol className="mt-2 space-y-1.5">
         {order.map((id, i) => (
           <li key={id} className="flex items-center gap-3 rounded-2xl border-[2.5px] border-outline bg-card px-3 py-2">
@@ -241,8 +241,8 @@ function ChatGptCard() {
       onToggle={() => setOpen(!open)}
     >
       <p className="text-sm text-ink-soft">
-        Sign in with your ChatGPT account and Mugsy uses your ChatGPT Plus or Pro plan. Usage counts toward your plan, and you can see or limit it in ChatGPT's settings.
-        Mugsy never sees your password or your ChatGPT chats. (Free ChatGPT accounts can sign in but can't share their plan.)
+        Sign in with your ChatGPT account and Muggo uses your ChatGPT Plus or Pro plan. Usage counts toward your plan, and you can see or limit it in ChatGPT's settings.
+        Muggo never sees your password or your ChatGPT chats. (Free ChatGPT accounts can sign in but can't share their plan.)
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {!st.connected || !st.planUsage ? (
@@ -265,7 +265,7 @@ function ChatGptCard() {
               className="mg-btn-ghost text-sm"
               onClick={async () => {
                 setSettings(await window.mugsy.chatgpt.signOut());
-                setMsg({ ok: true, message: "Disconnected. You can also remove Mugsy under ChatGPT → Settings → Security." });
+                setMsg({ ok: true, message: "Disconnected. You can also remove Muggo under ChatGPT → Settings → Security." });
               }}
             >
               Disconnect
@@ -396,13 +396,13 @@ function FreeRow({ id }: { id: FreeId }) {
                 {busy ? "Testing…" : "Test & turn on"}
               </button>
             </div>
-            {connected ? <Toggle label="Use Ollama" hint="Turn off to stop Mugsy from using it." checked={settings.useOllama} onChange={(v) => void patch({ useOllama: v })} /> : null}
+            {connected ? <Toggle label="Use Ollama" hint="Turn off to stop Muggo from using it." checked={settings.useOllama} onChange={(v) => void patch({ useOllama: v })} /> : null}
           </div>
         )}
 
         {id === "groq" && connected ? (
           <div className="mt-4 max-w-sm">
-            <Field label="Start with this Groq model" hint="When it runs out, Mugsy moves on to Groq's other models, then your next AI.">
+            <Field label="Start with this Groq model" hint="When it runs out, Muggo moves on to Groq's other models, then your next AI.">
               <select className="mg-input" value={settings.model} onChange={(e) => void patch({ model: e.target.value })}>
                 {[...new Set([settings.model, "openai/gpt-oss-120b", "openai/gpt-oss-20b", "llama-3.3-70b-versatile", ...(result?.models ?? [])])].map((m) => (
                   <option key={m} value={m}>

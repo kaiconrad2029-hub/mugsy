@@ -1,8 +1,8 @@
 # electron-builder config — builds free installers for Windows, macOS and Linux.
 # Docs: https://www.electron.build/configuration
-appId: app.mugsy.desktop
-productName: Mugsy
-copyright: Copyright © 2026 The Mugsy contributors (MIT)
+appId: app.muggo.desktop
+productName: Muggo
+copyright: Copyright © 2026 The Muggo contributors (MIT)
 
 directories:
   output: release
@@ -14,7 +14,7 @@ files:
   - package.json
   - "!**/*.map"
 
-# a complete copy of npm (made by scripts/pack-npm.cjs): Mugsy's built-in Node uses it to
+# a complete copy of npm (made by scripts/pack-npm.cjs): Muggo's built-in Node uses it to
 # install AI apps, so nobody needs to install Node.js
 extraResources:
   - from: build-extra/npm.tgz
@@ -29,26 +29,29 @@ win:
       arch: [x64]
 
 nsis:
-  artifactName: Mugsy-Setup-win-x64.${ext}
+  artifactName: Muggo-Setup-win-x64.${ext}
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
-  shortcutName: Mugsy
+  shortcutName: Muggo
 
 mac:
   category: public.app-category.productivity
   target:
     - target: dmg
       arch: [arm64, x64]
-  artifactName: Mugsy-mac-${arch}.${ext}
+    # the zip is only there so update checks (latest-mac.yml) work; people download the .dmg
+    - target: zip
+      arch: [arm64, x64]
+  artifactName: Muggo-mac-${arch}.${ext}
   # Free "ad-hoc" signature (no paid Apple certificate). Without any signature, Apple Silicon Macs
   # report the app as "damaged"; with it, users just right-click → Open the first time.
   identity: "-"
   hardenedRuntime: false
 
 linux:
-  executableName: mugsy
+  executableName: muggo
   target:
     - target: AppImage
       arch: [x64]
@@ -58,11 +61,14 @@ linux:
   maintainer: kaiconrad2029-hub <kaiconrad2029-hub@users.noreply.github.com>
 
 appImage:
-  artifactName: Mugsy-linux-x64.${ext}
+  artifactName: Muggo-linux-x64.${ext}
 
 deb:
-  artifactName: Mugsy-linux-x64.${ext}
+  artifactName: Muggo-linux-x64.${ext}
 
+# Writes latest.yml / latest-mac.yml / latest-linux.yml next to the installers. The release
+# workflow uploads them, and the installed app reads them (src/main/services/updates.ts)
+# to find new versions. The same links the website uses, so no GitHub API is involved.
 publish:
-  provider: github
-  releaseType: release
+  provider: generic
+  url: https://github.com/kaiconrad2029-hub/mugsy/releases/latest/download

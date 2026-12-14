@@ -16,34 +16,61 @@ const cleanErr = (e: unknown) =>
 export function EmailScreen() {
   const settings = useStore((s) => s.settings);
   const setSettings = useStore((s) => s.setSettings);
-  const connected = Boolean(settings?.email.user && settings?.hasEmailPassword);
-  const [editing, setEditing] = useState(!connected);
+  const accounts = settings?.emailAccounts ?? [];
+  const [adding, setAdding] = useState(accounts.length === 0);
 
   if (!settings) return null;
 
   return (
     <div className="mx-auto max-w-4xl px-8 py-8">
-      <PageHeader title="Email" subtitle="Let your helpers read, sort and tidy your inbox. Takes about a minute." />
+      <PageHeader title="Email" subtitle="Let your helpers read, sort and tidy your inboxes. Connect as many addresses as you like." />
       <div className="space-y-6">
-        {connected && !editing ? (
-          <Connected
-            address={settings.email.user}
-            onChange={() => setEditing(true)}
-            onDisconnect={async () => {
-              setSettings(await window.mugsy.email.disconnect());
-              setEditing(true);
-            }}
-          />
-        ) : (
+        {accounts.length ? (
+          <Panel
+            title={accounts.length === 1 ? "Your connected inbox" : `Your ${accounts.length} connected inboxes`}
+            icon={<IconEnvelope size={28} />}
+            actions={
+              !adding ? (
+                <button className="mg-btn-primary text-sm" onClick={() => setAdding(true)}>
+                  + Add another email
+                </button>
+              ) : undefined
+            }
+          >
+            <div className="space-y-3">
+              {accounts.map((a) => (
+                <AccountRow
+                  key={a.id}
+                  id={a.id}
+                  address={a.user}
+                  ready={settings.emailReady[a.id] ?? false}
+                  onRemove={async () => {
+                    const next = await window.mugsy.email.disconnect(a.id);
+                    setSettings(next);
+                    if (!next.emailAccounts.length) setAdding(true);
+                  }}
+                />
+              ))}
+            </div>
+            <p className="mg-hint mt-4 flex items-center gap-1.5">
+              <IconLock size={16} /> App passwords stay locked in your computer's vault. The AI never sees them. Tell a helper which address to use, like
+              "tidy my school inbox".
+            </p>
+          </Panel>
+        ) : null}
+
+        {adding ? (
           <Wizard
-            initial={settings.email.user}
+            key={accounts.length}
+            initial=""
+            first={!accounts.length}
             onDone={(s) => {
               setSettings(s);
-              setEditing(false);
+              setAdding(false);
             }}
-            onCancel={connected ? () => setEditing(false) : undefined}
+            onCancel={accounts.length ? () => setAdding(false) : undefined}
           />
-        )}
+        ) : null}
 
         <Panel title="What your inbox helper can do" icon={<IconInboxBroom size={28} />}>
           <div className="flex items-center gap-6">
@@ -69,52 +96,61 @@ export function EmailScreen() {
   );
 }
 
-function Connected({ address, onChange, onDisconnect }: { address: string; onChange: () => void; onDisconnect: () => void }) {
+function AccountRow({ id, address, ready, onRemove }: { id: string; address: string; ready: boolean; onRemove: () => void }) {
   const [status, setStatus] = useState<TestResult | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirm, setConfirm] = useState(false);
   return (
-    <Panel title="Your inbox is connected" icon={<IconEnvelope size={28} />}>
+    <div className="mg-row p-4">
       <div className="flex items-center gap-4">
-        <MugHelperAvatar variant="classic-cream" state="happy" size={72} />
+        <MugHelperAvatar variant="classic-cream" state={ready ? "happy" : "idle"} size={48} />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-lg font-extrabold">{address}</p>
-          <p className="text-sm text-ink-soft">The app password is locked in your computer's vault. The AI never sees it.</p>
+          <p className="truncate font-extrabold">{address}</p>
+          <p className="text-xs text-ink-soft">{ready ? "Connected" : "Needs its app password again — remove it and add it back"}</p>
         </div>
-      </div>
-      <div className="mt-5 flex flex-wrap items-center gap-2">
         <button
-          className="mg-btn"
+          className="mg-btn text-sm"
           disabled={busy}
           onClick={async () => {
             setBusy(true);
-            setStatus(await window.mugsy.email.test());
+            setStatus(await window.mugsy.email.test(id));
             setBusy(false);
           }}
         >
-          {busy ? "Checking…" : "Check connection"}
+          {busy ? "Checking…" : "Check"}
         </button>
-        <button className="mg-btn" onClick={onChange}>
-          Use a different address
-        </button>
-        <button className="mg-btn-ghost" onClick={onDisconnect}>
-          Disconnect
-        </button>
+        {confirm ? (
+          <>
+            <button className="mg-btn text-sm" onClick={onRemove}>
+              Yes, remove
+            </button>
+            <button className="mg-btn-ghost text-sm" onClick={() => setConfirm(false)}>
+              Keep
+            </button>
+          </>
+        ) : (
+          <button className="mg-btn-ghost text-sm" onClick={() => setConfirm(true)}>
+            Remove
+          </button>
+        )}
       </div>
       {status ? (
-        <div className="mt-4">
+        <div className="mt-3">
           <Notice tone={status.ok ? "ok" : "warn"}>{status.message}</Notice>
         </div>
       ) : null}
-    </Panel>
+    </div>
   );
 }
 
 function Wizard({
   initial,
+  first,
   onDone,
   onCancel,
 }: {
   initial: string;
+  first: boolean;
   onDone: (s: Awaited<ReturnType<typeof window.mugsy.email.disconnect>>) => void;
   onCancel?: () => void;
 }) {
@@ -167,8 +203,8 @@ function Wizard({
 
   return (
     <Panel
-      title="Connect your email"
-      subtitle="No server settings, no sign-up. Mugsy talks to your mailbox directly from this computer."
+      title={first ? "Connect your email" : "Add another email"}
+      subtitle="No server settings, no sign-up. Muggo talks to your mailbox directly from this computer."
       icon={<IconEnvelope size={28} />}
       actions={
         onCancel ? (
@@ -210,7 +246,7 @@ function Wizard({
             {/* Step 2 */}
             <Step n={2} title={`Get a ${provider.name} app password`} done={opened}>
               <p className="mb-3 text-sm text-ink-soft">
-                An app password is a separate password just for Mugsy. Your real password stays private, and you can cancel it any time from your{" "}
+                An app password is a separate password just for Muggo. Your real password stays private, and you can cancel it any time from your{" "}
                 {provider.name} account.
               </p>
               <ol className="mb-4 space-y-1.5 text-sm">

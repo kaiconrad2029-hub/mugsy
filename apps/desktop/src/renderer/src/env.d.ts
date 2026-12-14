@@ -1,9 +1,9 @@
 /// <reference types="vite/client" />
-import type { MugsyApi } from "../../preload";
+import type { MuggoApi } from "../../preload";
 
 declare global {
   interface Window {
-    mugsy: MugsyApi;
+    mugsy: MuggoApi;
   }
 }
 

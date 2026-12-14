@@ -1,4 +1,4 @@
-# Static Web Server settings for the Mugsy website on Wasmer Edge
+# Static Web Server settings for the Muggo website on Wasmer Edge
 # (based on Wasmer's official static-website template)
 [general]
 host = "::"

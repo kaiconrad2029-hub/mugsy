@@ -33,7 +33,7 @@ export function ActivityScreen() {
     <div className="mx-auto max-w-6xl px-8 py-8">
       <PageHeader
         title="Activity"
-        subtitle="Everything your helpers are doing, across every chat. They keep going while Mugsy is minimized."
+        subtitle="Everything your helpers are doing, across every chat. They keep going while Muggo is minimized."
         right={
           live.length ? (
             <span className="mg-badge-live">
@@ -74,7 +74,7 @@ export function ActivityScreen() {
 
         <section className="mg-card flex max-h-[74vh] flex-col p-5">
           <h2 className="text-lg font-extrabold">Every step</h2>
-          <p className="mb-4 text-sm text-ink-soft">Newest first, since Mugsy opened.</p>
+          <p className="mb-4 text-sm text-ink-soft">Newest first, since Muggo opened.</p>
           <ol className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
             {activity.length ? (
               activity.map((a) => (

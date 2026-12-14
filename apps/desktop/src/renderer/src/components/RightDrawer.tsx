@@ -159,7 +159,7 @@ function WebPanel({ chat, covered }: { chat: ChatSnapshot; covered: boolean }) {
         ) : (
           <Empty
             icon={<IconBrowser size={44} />}
-            text="When this helper browses the web, the page opens right here, inside Mugsy. You can click and scroll it yourself, too."
+            text="When this helper browses the web, the page opens right here, inside Muggo. You can click and scroll it yourself, too."
           />
         )}
       </div>

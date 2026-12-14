@@ -122,7 +122,7 @@ export class AcpClient {
       {
         protocolVersion: 1,
         clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false, auth: { terminal: true } },
-        clientInfo: { name: "mugsy", title: "Mugsy", version: app.getVersion() },
+        clientInfo: { name: "muggo", title: "Muggo", version: app.getVersion() },
       },
       120_000, // npx may download the app the first time
     );
@@ -204,7 +204,7 @@ export const cancelLogin = (appId: string) => logins.get(appId)?.kill();
 
 /**
  * Some apps sign in with a small command (e.g. "kimi --login": a device code + a web page).
- * Instead of opening a terminal window (often blocked on school/work computers), Mugsy runs it
+ * Instead of opening a terminal window (often blocked on school/work computers), Muggo runs it
  * itself, shows what it prints, opens the sign-in page in the browser and lets the user type replies.
  */
 async function runLogin(appId: string, spec: LaunchSpec, onOutput: (text: string) => void): Promise<{ ok: boolean; message: string }> {
@@ -258,7 +258,7 @@ export async function signInInTerminal(appId: string, title: string) {
   }
 }
 
-/** Runs the app's own sign-in: its browser sign-in, or its sign-in command shown inside Mugsy. */
+/** Runs the app's own sign-in: its browser sign-in, or its sign-in command shown inside Muggo. */
 export async function signInApp(appId: string, title: string, onOutput: (text: string) => void = () => {}): Promise<{ ok: boolean; message: string }> {
   const c = new AcpClient(await launchSpec(appId), cwdDefault());
   try {

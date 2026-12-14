@@ -50,7 +50,7 @@ export function SavedSitesScreen() {
           <p className="mt-1 text-ink-soft">
             Passwords are encrypted with your operating system's secure vault (Keychain on macOS, DPAPI on Windows, libsecret/KWallet on Linux) using
             Electron's built-in <code className="font-mono">safeStorage</code>. The AI only ever sees a site's name and id — when it calls{" "}
-            <code className="font-mono">login_to_saved_site</code>, Mugsy fills the form locally. If a site asks for 2FA or a CAPTCHA, Mugsy pauses and
+            <code className="font-mono">login_to_saved_site</code>, Muggo fills the form locally. If a site asks for 2FA or a CAPTCHA, Muggo pauses and
             hands the browser to you.
           </p>
           {vault && !vault.available ? (

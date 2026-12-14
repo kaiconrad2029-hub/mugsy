@@ -1,4 +1,4 @@
-import { IconGithub, IconMonitor, IconMoon, IconSun, MugsyWordmark, type ThemeMode } from "@mugsy/brand";
+import { IconGithub, IconMonitor, IconMoon, IconSun, MuggoWordmark, type ThemeMode } from "@mugsy/brand";
 import { REPO_URL } from "../config";
 
 const NEXT: Record<ThemeMode, ThemeMode> = { system: "light", light: "dark", dark: "system" };
@@ -9,8 +9,8 @@ export function Nav({ theme, setTheme }: { theme: ThemeMode; setTheme: (t: Theme
   return (
     <header className="sticky top-0 z-40 border-b-2 border-line bg-canvas/85 backdrop-blur">
       <nav className="mx-auto flex max-w-6xl items-center gap-6 px-6 py-3">
-        <a href="#top" aria-label="Mugsy home">
-          <MugsyWordmark size={40} />
+        <a href="#top" aria-label="Muggo home">
+          <MuggoWordmark size={40} />
         </a>
         <div className="ml-4 hidden items-center gap-1 md:flex">
           {[
@@ -35,7 +35,7 @@ export function Nav({ theme, setTheme }: { theme: ThemeMode; setTheme: (t: Theme
             <Icon size={22} />
             <span className="hidden text-sm capitalize sm:inline">{theme}</span>
           </button>
-          <a href={REPO_URL} className="mg-btn-ghost" aria-label="Mugsy on GitHub">
+          <a href={REPO_URL} className="mg-btn-ghost" aria-label="Muggo on GitHub">
             <IconGithub size={22} />
             <span className="hidden text-sm sm:inline">GitHub</span>
           </a>

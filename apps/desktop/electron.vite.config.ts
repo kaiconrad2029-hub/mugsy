@@ -11,7 +11,7 @@ export default defineConfig({
       rollupOptions: {
         input: {
           index: resolve(__dirname, "src/main/index.ts"),
-          // the stdio MCP server AI apps launch to reach Mugsy's tools
+          // the stdio MCP server AI apps launch to reach Muggo's tools
           "mcp-bridge": resolve(__dirname, "src/main/mcp-bridge.ts"),
         },
       },

@@ -11,9 +11,9 @@ export const VERSION = __APP_VERSION__;
 const latest = (file: string) => `https://github.com/${GITHUB_REPO}/releases/latest/download/${file}`;
 
 export const DOWNLOADS = {
-  windows: { label: "Windows", note: "Windows 10/11 · 64-bit installer", file: latest("Mugsy-Setup-win-x64.exe") },
-  mac: { label: "macOS", note: "Apple Silicon (.dmg)", file: latest("Mugsy-mac-arm64.dmg"), alt: { label: "Intel Mac", file: latest("Mugsy-mac-x64.dmg") } },
-  linux: { label: "Linux", note: "AppImage · also .deb", file: latest("Mugsy-linux-x64.AppImage"), alt: { label: ".deb package", file: latest("Mugsy-linux-x64.deb") } },
+  windows: { label: "Windows", note: "Windows 10/11 · 64-bit installer", file: latest("Muggo-Setup-win-x64.exe") },
+  mac: { label: "macOS", note: "Apple Silicon (.dmg)", file: latest("Muggo-mac-arm64.dmg"), alt: { label: "Intel Mac", file: latest("Muggo-mac-x64.dmg") } },
+  linux: { label: "Linux", note: "AppImage · also .deb", file: latest("Muggo-linux-x64.AppImage"), alt: { label: ".deb package", file: latest("Muggo-linux-x64.deb") } },
 } as const;
 
 export type OsKey = keyof typeof DOWNLOADS;

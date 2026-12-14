@@ -10,7 +10,7 @@ const STEPS = [
   {
     icon: <IconBean size={34} />,
     title: "Connect a free AI",
-    body: "In Settings → AI brain, grab a free key from Groq, Mistral or Gemini and paste it in. Add two and Mugsy switches when one runs out. Keys are encrypted in your OS vault.",
+    body: "In Settings → AI brain, grab a free key from Groq, Mistral or Gemini and paste it in. Add two and Muggo switches when one runs out. Keys are encrypted in your OS vault.",
   },
   {
     icon: <IconMugs size={34} />,

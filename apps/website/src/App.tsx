@@ -39,7 +39,7 @@ export default function App() {
         <section className="px-6 py-20">
           <div className="mx-auto mb-10 max-w-2xl text-center">
             <p className="font-extrabold uppercase tracking-wider text-accent">Take it for a test sip</p>
-            <h2 className="mt-2 text-4xl font-black md:text-5xl">This is what Mugsy looks like.</h2>
+            <h2 className="mt-2 text-4xl font-black md:text-5xl">This is what Muggo looks like.</h2>
             <p className="mt-4 text-lg text-ink-soft">Click a starter card, switch mugs, or flip the permission toggles.</p>
           </div>
           <AppPreview />

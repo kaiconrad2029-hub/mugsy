@@ -1,6 +1,6 @@
 /**
  * Packs a complete copy of npm (including the modules it bundles) into build-extra/npm.tgz.
- * electron-builder ships it as a resource; at runtime Mugsy unpacks it and runs it with its
+ * electron-builder ships it as a resource; at runtime Muggo unpacks it and runs it with its
  * own built-in Node to install AI apps — so nobody has to install Node.js.
  * (electron-builder drops nested node_modules folders, hence the archive.)
  */

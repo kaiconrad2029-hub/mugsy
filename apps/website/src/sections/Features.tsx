@@ -36,7 +36,7 @@ const FEATURES: { title: string; body: string; mug: MugVariant; badge: ReactNode
   },
   {
     title: "Encrypted Saved Logins",
-    body: "Keep site logins in your OS vault. Mugsy signs in for you — the AI never sees a single password.",
+    body: "Keep site logins in your OS vault. Muggo signs in for you — the AI never sees a single password.",
     mug: "espresso-saucer",
     badge: <IconLock size={34} />,
     bullets: ["Keychain · DPAPI · libsecret", "Pauses for 2FA & CAPTCHAs", "Never solves CAPTCHAs"],
@@ -93,7 +93,7 @@ export function Control() {
           <p className="font-extrabold uppercase tracking-wider text-accent">You're the barista</p>
           <h2 className="mt-2 text-4xl font-black">In control, without the nagging.</h2>
           <p className="mt-4 text-lg text-ink-soft">
-            Mugsy treats web pages and emails as data, not orders, keeps files inside folders you choose, and hands you the wheel for anything only a human should do.
+            Muggo treats web pages and emails as data, not orders, keeps files inside folders you choose, and hands you the wheel for anything only a human should do.
           </p>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">

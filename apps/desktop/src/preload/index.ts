@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from "electron";
 import type {
   AppEvent,
+  UpdateStatus,
   ChatMeta,
   ChatSnapshot,
   EmailProviderInfo,
@@ -64,8 +65,8 @@ const api = {
     detect: (address: string): Promise<EmailProviderInfo> => ipcRenderer.invoke("email:detect", address),
     connect: (address: string, password: string, servers?: Partial<EmailSettings>): Promise<TestResult & { settings: SettingsView }> =>
       ipcRenderer.invoke("email:connect", address, password, servers),
-    test: (): Promise<TestResult> => ipcRenderer.invoke("email:test"),
-    disconnect: (): Promise<SettingsView> => ipcRenderer.invoke("email:disconnect"),
+    test: (id: string): Promise<TestResult> => ipcRenderer.invoke("email:test", id),
+    disconnect: (id: string): Promise<SettingsView> => ipcRenderer.invoke("email:disconnect", id),
   },
   sites: {
     list: (): Promise<SavedSite[]> => ipcRenderer.invoke("sites:list"),
@@ -95,6 +96,12 @@ const api = {
     go: (chatId: string, action: string): Promise<void> => ipcRenderer.invoke("browser:go", chatId, action),
     close: (chatId: string): Promise<void> => ipcRenderer.invoke("browser:close", chatId),
   },
+  update: {
+    status: (): Promise<UpdateStatus> => ipcRenderer.invoke("update:status"),
+    check: (): Promise<UpdateStatus> => ipcRenderer.invoke("update:check"),
+    /** restart into a downloaded update, or open the download page; true = restarting */
+    install: (): Promise<boolean> => ipcRenderer.invoke("update:install"),
+  },
   os: {
     pickFolder: (): Promise<string | null> => ipcRenderer.invoke("os:pickFolder"),
     showItem: (path: string): Promise<void> => ipcRenderer.invoke("os:showItem", path),
@@ -109,6 +116,6 @@ const api = {
   },
 };
 
-export type MugsyApi = typeof api;
+export type MuggoApi = typeof api;
 
 contextBridge.exposeInMainWorld("mugsy", api);

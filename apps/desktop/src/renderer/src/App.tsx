@@ -1,5 +1,5 @@
 import { MugHelperAvatar, syncTheme } from "@mugsy/brand";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Sidebar } from "./components/Sidebar";
 import { helperOf, useStore } from "./lib/store";
 import { ActivityScreen } from "./screens/ActivityScreen";
@@ -47,8 +47,35 @@ export default function App() {
           </div>
         )}
         <NeedsYouToast />
+        <UpdateToast />
         <ChatGptWelcome />
       </main>
+    </div>
+  );
+}
+
+/** A new version is downloaded (or, on Mac, out): say so once, bottom-right. */
+function UpdateToast() {
+  const update = useStore((s) => s.update);
+  const [hidden, setHidden] = useState<string | null>(null);
+  if (!update?.version || hidden === update.version) return null;
+  const ready = update.state === "ready";
+  if (!ready && !(update.state === "available" && !update.canInstall)) return null;
+  return (
+    <div className="pointer-events-none absolute right-6 top-4 z-40">
+      <div className="pointer-events-auto flex max-w-[420px] animate-pop-in items-center gap-3 rounded-3xl border-[3px] border-outline bg-card py-2.5 pl-2.5 pr-3 shadow-sticker">
+        <MugHelperAvatar variant="terracotta" state="happy" size={44} />
+        <div className="min-w-0 flex-1 text-sm">
+          <p className="font-extrabold">Muggo {update.version} is {ready ? "ready" : "out"}</p>
+          <p className="text-ink-soft">{ready ? "Restart to switch to it, or it installs next time you quit." : "Download it to get the newest features."}</p>
+        </div>
+        <button className="mg-btn-primary shrink-0 text-sm" onClick={() => void window.mugsy.update.install()}>
+          {ready ? "Restart" : "Download"}
+        </button>
+        <button className="mg-btn-ghost shrink-0 px-2 text-sm" onClick={() => setHidden(update.version!)}>
+          Later
+        </button>
+      </div>
     </div>
   );
 }
@@ -95,7 +122,7 @@ function ChatGptWelcome() {
           You're using your ChatGPT plan
         </h2>
         <p className="mt-2 text-sm text-ink-soft">
-          Your helpers' AI requests now count toward your ChatGPT plan. You can check or limit how much Mugsy uses in ChatGPT's settings.
+          Your helpers' AI requests now count toward your ChatGPT plan. You can check or limit how much Muggo uses in ChatGPT's settings.
         </p>
         <div className="mt-5 flex justify-center gap-2">
           <button

@@ -14,6 +14,7 @@ import {
 } from "@mugsy/brand";
 import { type Settings, type ThemeMode } from "@shared/types";
 import { BrainPanel } from "../components/BrainPanel";
+import { UpdatesPanel } from "../components/UpdatesPanel";
 import { Notice, PageHeader, Panel, Segmented, Toggle } from "../components/ui";
 import { useStore } from "../lib/store";
 
@@ -36,6 +37,8 @@ export function SettingsScreen() {
 
       <div className="space-y-6">
         <BrainPanel />
+
+        <UpdatesPanel />
 
         <Panel title="Appearance" icon={<IconSun size={30} />}>
           <Segmented<ThemeMode>
@@ -74,7 +77,7 @@ export function SettingsScreen() {
             {!settings.confirmHighRisk && settings.autonomousMode ? (
               <div className="px-3 pb-3">
                 <Notice tone="warn">
-                  High-risk actions will run without asking — including sending emails and checkout clicks. Mugsy still never types passwords or solves
+                  High-risk actions will run without asking — including sending emails and checkout clicks. Muggo still never types passwords or solves
                   CAPTCHAs.
                 </Notice>
               </div>
@@ -157,11 +160,11 @@ export function SettingsScreen() {
         {/* ---------------- Browser ---------------- */}
         <Panel
           title="Web browsing"
-          subtitle="Each chat gets its own tab inside Mugsy (the Web panel on the right). It's a separate profile — your own browser is never touched."
+          subtitle="Each chat gets its own tab inside Muggo (the Web panel on the right). It's a separate profile — your own browser is never touched."
           icon={<IconBrowser size={30} />}
         >
           <p className="text-sm text-ink-soft">
-            Pages keep loading while you're in another chat or Mugsy is minimized. Downloads and site permission pop-ups (camera, location…) are blocked.
+            Pages keep loading while you're in another chat or Muggo is minimized. Downloads and site permission pop-ups (camera, location…) are blocked.
             When a site asks for a 2FA code or a CAPTCHA, the helper pauses and shows you the page so you can finish that step yourself.
           </p>
         </Panel>

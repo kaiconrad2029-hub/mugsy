@@ -15,7 +15,7 @@ export function DownloadButtons({ compact = false }: { compact?: boolean }) {
         <a href={main.file} className="mg-btn-primary px-6 py-4 text-lg">
           <IconDownload size={26} />
           <span className="text-left leading-tight">
-            Download Mugsy Free for {main.label}
+            Download Muggo Free for {main.label}
             {!compact ? <span className="block text-xs font-semibold opacity-85">{main.note}</span> : null}
           </span>
         </a>

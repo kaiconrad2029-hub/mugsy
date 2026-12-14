@@ -1,7 +1,10 @@
+// must run before anything reads settings or chats
+import "./migrate";
 import { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell } from "electron";
+import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import type { AppEvent, EmailSettings, ProviderId, Rect, SavedSiteInput, SecretName, Settings, SettingsView, ThemeMode } from "../shared/types";
+import type { AppEvent, EmailAccount, EmailSettings, ProviderId, Rect, SavedSiteInput, SecretName, Settings, SettingsView, ThemeMode } from "../shared/types";
 import { cancelLogin, closeAllAppSessions, checkApp, loginInput, signInApp, signInInTerminal } from "./agent/acp";
 import { installApp, listApps, registry, setAppEnabled, uninstallApp } from "./agent/apps";
 import { nameOf, providerReady, refreshChatgptReady, testProvider } from "./agent/brain";
@@ -14,6 +17,7 @@ import { ChatHub } from "./services/chats";
 import { detectProvider, testEmail } from "./services/email";
 import { getSettings, updateSettings } from "./services/settings";
 import { deleteSite, getSecret, hasSecret, listSites, saveSite, setSecret, vaultStatus } from "./services/vault";
+import { checkForUpdates, installUpdate, startUpdates, updateStatus } from "./services/updates";
 import { browsers } from "./services/webview";
 
 let win: BrowserWindow | null = null;
@@ -37,7 +41,7 @@ async function view(s: Settings = getSettings()): Promise<SettingsView> {
     hasBrain: s.providerOrder.some((p) => p.startsWith("app:") || providerReady(p, s)),
     providerKeys: Object.fromEntries(s.providerOrder.map((p) => [p, p.startsWith("app:") ? true : providerReady(p, s)])),
     providerNames: Object.fromEntries(s.providerOrder.map((p) => [p, nameOf(p, s)])),
-    hasEmailPassword: hasSecret("emailPassword"),
+    emailReady: Object.fromEntries(s.emailAccounts.map((a) => [a.id, hasSecret(`emailPassword:${a.id}`)])),
     vault: await vaultStatus(),
     platform: process.platform,
     homeDir: homedir(),
@@ -52,7 +56,7 @@ function createWindow() {
     height: 880,
     minWidth: 1040,
     minHeight: 660,
-    title: "Mugsy",
+    title: "Muggo",
     show: false,
     backgroundColor: nativeTheme.shouldUseDarkColors ? "#1A1411" : "#F6EFEA",
     titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "default",
@@ -71,7 +75,7 @@ function createWindow() {
   win.once("ready-to-show", () => win?.show());
   browsers.attachWindow(win);
 
-  // Links in chat open in the user's normal browser, never inside the Mugsy UI itself.
+  // Links in chat open in the user's normal browser, never inside the Muggo UI itself.
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//i.test(url)) void shell.openExternal(url);
     return { action: "deny" };
@@ -90,7 +94,7 @@ function createWindow() {
       cancelId: 0,
       title: "Helpers are still working",
       message: `${workers.activeCount} helper task${workers.activeCount === 1 ? " is" : "s are"} still running.`,
-      detail: "Minimize Mugsy instead if you want them to keep going in the background.",
+      detail: "Minimize Muggo instead if you want them to keep going in the background.",
     });
     if (choice === 0) e.preventDefault();
     else workers.stopAll();
@@ -177,27 +181,36 @@ function registerIpc() {
 
   /* email: detect → connect → test */
   ipcMain.handle("email:detect", (_e, address: string) => detectProvider(String(address)));
+  /** add an account, or update it if that address is already connected */
   ipcMain.handle("email:connect", async (_e, address: string, password: string, servers?: Partial<EmailSettings>) => {
     const user = String(address).trim();
     const provider = await detectProvider(user);
-    const email: EmailSettings = { preset: provider.id, user, ...provider.servers, ...(servers ?? {}) };
-    const previous = getSettings().email;
-    const hadPassword = hasSecret("emailPassword");
-    await updateSettings({ email });
+    const all = getSettings().emailAccounts;
+    const existing = all.find((a) => a.user.toLowerCase() === user.toLowerCase());
+    const id = existing?.id ?? randomUUID().slice(0, 8);
+    const account: EmailAccount = { id, preset: provider.id, user, ...provider.servers, ...(servers ?? {}) };
+    const secret = `emailPassword:${id}` as const;
+    const oldPass = existing ? await getSecret(secret) : null;
+    await updateSettings({ emailAccounts: existing ? all.map((a) => (a.id === id ? account : a)) : [...all, account] });
     const pass = String(password ?? "").replace(/\s+/g, ""); // app passwords are often shown in groups of 4
-    if (pass) await setSecret("emailPassword", pass);
-    const result = await testEmail();
-    if (!result.ok && pass && !hadPassword) {
-      // don't keep a first-time setup that doesn't work
-      await setSecret("emailPassword", "");
-      await updateSettings({ email: previous });
+    if (pass) await setSecret(secret, pass);
+    const result = await testEmail(id);
+    if (!result.ok) {
+      // don't keep a setup that doesn't work: put things back as they were
+      if (existing) {
+        await updateSettings({ emailAccounts: all });
+        if (oldPass) await setSecret(secret, oldPass);
+      } else {
+        await setSecret(secret, "");
+        await updateSettings({ emailAccounts: all });
+      }
     }
     return { ...result, settings: await view() };
   });
-  ipcMain.handle("email:test", () => testEmail());
-  ipcMain.handle("email:disconnect", async () => {
-    await setSecret("emailPassword", "");
-    await updateSettings({ email: { ...getSettings().email, user: "", preset: "" } });
+  ipcMain.handle("email:test", (_e, id: string) => testEmail(String(id)));
+  ipcMain.handle("email:disconnect", async (_e, id: string) => {
+    await setSecret(`emailPassword:${String(id)}`, "");
+    await updateSettings({ emailAccounts: getSettings().emailAccounts.filter((a) => a.id !== id) });
     return view();
   });
 
@@ -267,6 +280,11 @@ function registerIpc() {
   ipcMain.handle("browser:close", (_e, chatId: string) => browsers.close(chatId));
 
   /* os helpers */
+  /* updates */
+  ipcMain.handle("update:status", () => updateStatus());
+  ipcMain.handle("update:check", () => checkForUpdates(true));
+  ipcMain.handle("update:install", () => installUpdate());
+
   ipcMain.handle("os:pickFolder", async () => {
     const r = await dialog.showOpenDialog(win!, { properties: ["openDirectory", "createDirectory"] });
     return r.canceled ? null : r.filePaths[0];
@@ -277,11 +295,23 @@ function registerIpc() {
   });
 }
 
-app.whenReady().then(() => {
-  app.setAppUserModelId("app.mugsy.desktop");
+
+/** before v0.1.4 the one email account's password was saved as "emailPassword" */
+async function migrateEmailSecret() {
+  const main = getSettings().emailAccounts.find((a) => a.id === "main");
+  if (!main || !hasSecret("emailPassword") || hasSecret("emailPassword:main")) return;
+  const pass = await getSecret("emailPassword");
+  if (pass) await setSecret("emailPassword:main", pass);
+  await setSecret("emailPassword", "");
+}
+
+app.whenReady().then(async () => {
+  app.setAppUserModelId("app.muggo.desktop");
+  await migrateEmailSecret().catch(() => {});
   hub.load();
   registerIpc();
   createWindow();
+  startUpdates((status) => send({ type: "update", status }));
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });

@@ -69,10 +69,10 @@ export async function extractText(path: string, maxChars: number): Promise<strin
     text = res.value;
   } else if (TEXT_EXT.has(ext) || ext === "") {
     const buf = await readFile(path);
-    if (buf.subarray(0, 4000).includes(0)) throw new Error("This looks like a binary file; Mugsy can read text, PDF and DOCX files.");
+    if (buf.subarray(0, 4000).includes(0)) throw new Error("This looks like a binary file; Muggo can read text, PDF and DOCX files.");
     text = buf.toString("utf8");
   } else {
-    throw new Error(`Mugsy can't read ${ext} files yet (supported: text/code files, .pdf, .docx).`);
+    throw new Error(`Muggo can't read ${ext} files yet (supported: text/code files, .pdf, .docx).`);
   }
   text = text.replace(/\r/g, "").replace(/\n{3,}/g, "\n\n").trim();
   return text.length > maxChars ? text.slice(0, maxChars) + `\n…[truncated, ${text.length - maxChars} more chars]` : text;

@@ -1,13 +1,13 @@
 /**
- * Mugsy's built-in browser.
+ * Muggo's built-in browser.
  *
  * Every chat gets its own browser tab: an Electron WebContentsView that lives inside the
- * Mugsy window and is shown in the chat's preview panel (no separate Chrome window).
+ * Muggo window and is shown in the chat's preview panel (no separate Chrome window).
  * All tabs share one private, persistent profile ("persist:mugsy-web"), separate from
  * the user's own browser, so sign-ins survive restarts.
  *
  * Pages are driven through the Chrome DevTools Protocol (webContents.debugger), which keeps
- * working while the Mugsy window is minimized or the tab is hidden — background throttling
+ * working while the Muggo window is minimized or the tab is hidden — background throttling
  * is switched off for these views.
  *
  * Token saver: instead of raw HTML the AI gets a compact list of interactive elements,
@@ -131,7 +131,7 @@ class BrowserHost {
       ses.on("will-download", (_e, item, wc) => {
         item.cancel();
         const owner = [...this.tabs.values()].find((t) => t.webContents === wc);
-        if (owner) this.onNote(owner.chatId, `Blocked a download (${item.getFilename()}). Mugsy's browser doesn't download files.`);
+        if (owner) this.onNote(owner.chatId, `Blocked a download (${item.getFilename()}). Muggo's browser doesn't download files.`);
       });
     }
     return ses;
@@ -252,7 +252,7 @@ export class AgentBrowser {
       wc.on(ev as "did-stop-loading", () => this.emit());
     }
     wc.on("render-process-gone", () => {
-      this.host.onNote(this.chatId, "The page crashed. Mugsy will reopen it on the next web step.");
+      this.host.onNote(this.chatId, "The page crashed. Muggo will reopen it on the next web step.");
       void this.destroy();
     });
 

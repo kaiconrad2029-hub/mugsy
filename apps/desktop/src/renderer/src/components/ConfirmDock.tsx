@@ -3,7 +3,7 @@ import type { ChatSnapshot } from "@shared/types";
 import { helperOf, useStore } from "../lib/store";
 
 /**
- * Floating card for the (rare) moments Mugsy needs the user:
+ * Floating card for the (rare) moments Muggo needs the user:
  *  - high-risk actions (permanent delete, sending email, checkout pages)
  *  - every write step when Autonomous Mode is OFF
  *  - human-only steps (2FA / CAPTCHA) in the browser

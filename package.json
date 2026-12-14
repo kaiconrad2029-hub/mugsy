@@ -2,7 +2,7 @@
   "name": "mugsy-monorepo",
   "private": true,
   "version": "0.1.0",
-  "description": "Mugsy — a free, open-source desktop AI automation assistant with coffee-mug helpers.",
+  "description": "Muggo — a free, open-source desktop AI automation assistant with coffee-mug helpers.",
   "license": "MIT",
   "workspaces": [
     "packages/*",

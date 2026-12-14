@@ -1,5 +1,5 @@
 import type { MugState } from "@mugsy/brand";
-import type { ActivityEntry, AppEvent, ChatItem, ChatMeta, ChatSnapshot, SettingsView } from "@shared/types";
+import type { ActivityEntry, AppEvent, ChatItem, ChatMeta, ChatSnapshot, SettingsView, UpdateStatus } from "@shared/types";
 import { useEffect, useState } from "react";
 import { create } from "zustand";
 
@@ -12,6 +12,9 @@ interface Store {
 
   settings: SettingsView | null;
   setSettings: (s: SettingsView) => void;
+
+  /** automatic updates (see main/services/updates.ts) */
+  update: UpdateStatus | null;
 
   /** every chat (newest first), with live status */
   metas: ChatMeta[];
@@ -65,6 +68,7 @@ export const useStore = create<Store>((set, get) => {
     },
 
     settings: null,
+    update: null,
     setSettings: (settings) => set({ settings }),
 
     metas: [],
@@ -86,6 +90,7 @@ export const useStore = create<Store>((set, get) => {
     init: async () => {
       const [settings, metas] = await Promise.all([window.mugsy.settings.get(), window.mugsy.chats.list()]);
       set({ settings, metas });
+      void window.mugsy.update.status().then((update) => set({ update }));
       const last = settings.lastChatId && metas.find((m) => m.id === settings.lastChatId);
       if (last) await load(await window.mugsy.chats.get(last.id));
       else if (metas[0]) await load(await window.mugsy.chats.get(metas[0].id));
@@ -123,6 +128,9 @@ export const useStore = create<Store>((set, get) => {
 
     handle: (e) => {
       switch (e.type) {
+        case "update":
+          set({ update: e.status });
+          break;
         case "chats": {
           const chats = { ...get().chats };
           for (const m of e.chats) if (chats[m.id]) chats[m.id] = { ...chats[m.id], meta: m };

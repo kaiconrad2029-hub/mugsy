@@ -1,4 +1,4 @@
-# Builds the free Mugsy installers on Windows, macOS and Linux and attaches them
+# Builds the free Muggo installers on Windows, macOS and Linux and attaches them
 # to a GitHub Release. Easiest way to start it, from any browser:
 #   github.com/<you>/mugsy → Releases → Draft a new release → tag v0.1.0 → Publish release
 name: Release desktop installers
@@ -49,8 +49,10 @@ jobs:
           path: |
             apps/desktop/release/*.exe
             apps/desktop/release/*.dmg
+            apps/desktop/release/*.zip
             apps/desktop/release/*.AppImage
             apps/desktop/release/*.deb
+            apps/desktop/release/latest*.yml
 
   release:
     # one job publishes everything, so the three builds never race each other

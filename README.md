@@ -1,12 +1,12 @@
-# ☕ Mugsy
+# ☕ Muggo
 
-**Mugsy is a free, open-source desktop AI automation helper with friendly coffee-mug helpers.**
+**Muggo is a free, open-source desktop AI automation helper with friendly coffee-mug helpers.**
 It tidies your folders, cleans up your inbox and browses the web for you. It runs on AI you connect yourself: your ChatGPT Plus/Pro plan (official *Sign in with ChatGPT*), **AI apps** like Claude, Google Antigravity, Codex, GitHub Copilot, Kiro, Kimi Code or Qwen Code (40+ from the official [ACP registry](https://github.com/agentclientprotocol/registry)), **any API key** from any OpenAI-compatible service, free keys from Groq, Mistral or Gemini, or Ollama on your own computer.
 
 | Part | Stack | Where |
 | --- | --- | --- |
-| **Mugsy Desktop** | Electron 45 · electron-vite · React 19 · TypeScript · Tailwind CSS v4 | `apps/desktop` |
-| **Mugsy Website** | React 19 · Vite · Tailwind CSS v4 (static, deploys free) | `apps/website` |
+| **Muggo Desktop** | Electron 45 · electron-vite · React 19 · TypeScript · Tailwind CSS v4 | `apps/desktop` |
+| **Muggo Website** | React 19 · Vite · Tailwind CSS v4 (static, deploys free) | `apps/website` |
 | **Shared brand** | Tailwind theme, `<MugHelperAvatar />`, illustrated icons, theme sync | `packages/brand` |
 
 Every dependency is free and open source. There are no servers, accounts or telemetry.
@@ -51,7 +51,7 @@ mugsy/
 │     │  └─ services/
 │     │     ├─ vault.ts          # ⭐ Electron safeStorage credential manager
 │     │     ├─ chatgpt.ts        # Sign in with ChatGPT (OAuth + PKCE, loopback) + Responses API
-│     │     ├─ (agent/acp.ts, apps.ts, mcpHost.ts) AI apps over the Agent Client Protocol; Mugsy's tools offered to them as an MCP server
+│     │     ├─ (agent/acp.ts, apps.ts, mcpHost.ts) AI apps over the Agent Client Protocol; Muggo's tools offered to them as an MCP server
 │     │     ├─ (agent/keys.ts) paste-any-API-key detection
 │     │     ├─ chats.ts          # ⭐ chats per helper, saved in userData/chats/
 │     │     ├─ webview.ts        # ⭐ built-in browser: one tab per chat, shown in the Web panel
@@ -92,13 +92,13 @@ npm run dev:desktop
 npm run dev:website
 ```
 
-When Mugsy opens, go to **Settings → AI brain** and connect at least one AI: **Continue with ChatGPT** to use a ChatGPT Plus/Pro plan, a free key from Groq, Mistral or Google Gemini, or Ollama running on your computer. (Claude and Google Antigravity subscriptions aren't offered: Anthropic and Google don't allow third-party apps to use them.) Connect two or more: each free plan has a daily limit, and when one runs out Mugsy switches to the next automatically (Groq's models are tried one after another first, since each has its own allowance). Short per-minute limits are waited out instead.
+When Muggo opens, go to **Settings → AI brain** and connect at least one AI: **Continue with ChatGPT** to use a ChatGPT Plus/Pro plan, a free key from Groq, Mistral or Google Gemini, or Ollama running on your computer. (Claude and Google Antigravity subscriptions aren't offered: Anthropic and Google don't allow third-party apps to use them.) Connect two or more: each free plan has a daily limit, and when one runs out Muggo switches to the next automatically (Groq's models are tried one after another first, since each has its own allowance). Short per-minute limits are waited out instead.
 
-**Chats:** every helper in the sidebar has its own chats. Click **+** next to a helper for a new one. Several chats can work at the same time (Settings → *Helpers working at once*, default 3). They keep going when you switch chats or minimize Mugsy.
+**Chats:** every helper in the sidebar has its own chats. Click **+** next to a helper for a new one. Several chats can work at the same time (Settings → *Helpers working at once*, default 3). They keep going when you switch chats or minimize Muggo.
 
-**Web browsing:** nothing to install. Each chat gets its own browser tab inside Mugsy, shown in the **Web** panel on the right. You can type an address, click and scroll it yourself too.
+**Web browsing:** nothing to install. Each chat gets its own browser tab inside Muggo, shown in the **Web** panel on the right. You can type an address, click and scroll it yourself too.
 
-**Email:** open **Email**, type your address, and Mugsy works out your provider. Click **Open the app password page**, create one, paste it back, and it connects and tests in one go. Outlook.com / Hotmail can't be connected this way any more (Microsoft requires OAuth).
+**Email:** open **Email**, type your address, and Muggo works out your provider. Click **Open the app password page**, create one, paste it back, and it connects and tests in one go. Outlook.com / Hotmail can't be connected this way any more (Microsoft requires OAuth).
 
 Optional checks:
 
@@ -115,9 +115,9 @@ npm run build:desktop       # → apps/desktop/out
 electron-builder builds each installer on its own OS. Run the matching command on that OS:
 
 ```bash
-npm run dist:win     # on Windows → apps/desktop/release/Mugsy-Setup-win-x64.exe
-npm run dist:mac     # on macOS   → apps/desktop/release/Mugsy-mac-arm64.dmg + Mugsy-mac-x64.dmg
-npm run dist:linux   # on Linux   → apps/desktop/release/Mugsy-linux-x64.AppImage + .deb
+npm run dist:win     # on Windows → apps/desktop/release/Muggo-Setup-win-x64.exe
+npm run dist:mac     # on macOS   → apps/desktop/release/Muggo-mac-arm64.dmg + Muggo-mac-x64.dmg
+npm run dist:linux   # on Linux   → apps/desktop/release/Muggo-linux-x64.AppImage + .deb
 
 npm run dist:dir -w @mugsy/desktop   # quick unpacked build to test, no installer
 ```
@@ -178,15 +178,15 @@ you ─► a chat ─► IPC ─► Workers queue ─► Agent.run()  (one per c
 
 **Security choices**
 
-- Secrets (AI keys, email app password, site passwords) are encrypted with **Electron `safeStorage`** (async API): Keychain on macOS, DPAPI on Windows, libsecret/KWallet on Linux. If secure storage isn't available, Mugsy refuses to save the secret instead of writing plain text.
+- Secrets (AI keys, email app password, site passwords) are encrypted with **Electron `safeStorage`** (async API): Keychain on macOS, DPAPI on Windows, libsecret/KWallet on Linux. If secure storage isn't available, Muggo refuses to save the secret instead of writing plain text.
 - The renderer can only *set* secrets. No IPC channel reads them back.
 - `login_to_saved_site` takes passwords straight from the vault and fills them into the page. The LLM never sees them. `browser_type` refuses password fields, and snapshots hide password values.
-- When a page shows a CAPTCHA or 2FA, Mugsy **pauses and opens the page in the Web panel for you**. It never tries to solve or bypass them.
+- When a page shows a CAPTCHA or 2FA, Muggo **pauses and opens the page in the Web panel for you**. It never tries to solve or bypass them.
 - The built-in browser uses its own profile (`persist:mugsy-web`), blocks downloads and site permission prompts, and only follows http(s) links.
 - The system prompt tells the model to treat file, email and web content as **data, not instructions**. This helps against prompt injection.
 - The renderer is sandboxed (`contextIsolation`, `sandbox`, CSP). External links open in your normal browser.
 
-**Developer testing without real keys:** point Mugsy at any local OpenAI-compatible mock server (also `MUGSY_MISTRAL_BASE_URL` + `MISTRAL_API_KEY`, `MUGSY_GEMINI_BASE_URL` + `GEMINI_API_KEY`):
+**Developer testing without real keys:** point Muggo at any local OpenAI-compatible mock server (also `MUGSY_MISTRAL_BASE_URL` + `MISTRAL_API_KEY`, `MUGSY_GEMINI_BASE_URL` + `GEMINI_API_KEY`):
 
 ```bash
 MUGSY_GROQ_BASE_URL=http://127.0.0.1:8788/v1 GROQ_API_KEY=test npm run dev:desktop
@@ -231,10 +231,10 @@ MIT License · Made with ☕
 
 Settings → AI brain → **AI apps** lists the agents in the official ACP registry (fetched live, with a bundled snapshot in `apps/desktop/src/main/agent/acp-registry.json`; refresh it with `python scripts/snapshot_acp_registry.py <registry-clone>`).
 
-- Mugsy downloads an app's official build (checksum-verified) or runs it with `npx`/`uvx`, then talks to it over ACP (JSON-RPC on stdin/stdout).
-- The user signs in through the app's own sign-in (browser or terminal). Mugsy never reads or copies those credentials.
-- Mugsy's tools (browser tab, email, files, saved logins) are given to the app as an MCP server named `mugsy` (`src/main/mcp-bridge.ts` → token-protected localhost endpoint), with the same approvals as Mugsy's own loop.
-- The app's own risky actions (running commands, deleting) come back as permission requests and show up in Mugsy's approval dock.
+- Muggo downloads an app's official build (checksum-verified) or runs it with `npx`/`uvx`, then talks to it over ACP (JSON-RPC on stdin/stdout).
+- The user signs in through the app's own sign-in (browser or terminal). Muggo never reads or copies those credentials.
+- Muggo's tools (browser tab, email, files, saved logins) are given to the app as an MCP server named `muggo` (`src/main/mcp-bridge.ts` → token-protected localhost endpoint), with the same approvals as Muggo's own loop.
+- The app's own risky actions (running commands, deleting) come back as permission requests and show up in Muggo's approval dock.
 - If an app hits its usage limit or isn't signed in, the task moves to the next AI in the user's order.
 
 Developer testing: `MUGSY_ACP_TEST_REGISTRY=/path/registry.json` (agents may use `"distribution": {"local": {"command": "...", "args": []}}`).

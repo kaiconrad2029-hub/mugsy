@@ -1,8 +1,8 @@
 /**
- * Mugsy's tools (browser tab, email, files, saved logins) offered to AI apps as an
- * MCP server called "mugsy". The app launches mcp-bridge.js, which relays to this
+ * Muggo's tools (browser tab, email, files, saved logins) offered to AI apps as an
+ * MCP server called "muggo". The app launches mcp-bridge.js, which relays to this
  * local, token-protected endpoint. Each call runs through the same permission
- * checks, approvals and activity log as when Mugsy's own loop uses the tool.
+ * checks, approvals and activity log as when Muggo's own loop uses the tool.
  */
 import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
@@ -62,8 +62,8 @@ async function ensureServer(): Promise<string> {
           return reply({
             protocolVersion: (msg.params?.protocolVersion as string) ?? "2025-06-18",
             capabilities: { tools: { listChanged: false } },
-            serverInfo: { name: "mugsy", version: app.getVersion() },
-            instructions: "Mugsy's desktop tools: a browser tab the user can watch, their email, their files (only allowed folders) and saved logins.",
+            serverInfo: { name: "muggo", version: app.getVersion() },
+            instructions: "Muggo's desktop tools: a browser tab the user can watch, their email, their files (only allowed folders) and saved logins.",
           });
         case "ping":
           return reply({});
@@ -72,7 +72,7 @@ async function ensureServer(): Promise<string> {
             tools: (set?.tools ?? []).map((t) => ({ name: t.name, description: t.description, inputSchema: t.parameters })),
           });
         case "tools/call": {
-          if (!set) return reply({ content: [{ type: "text", text: "Mugsy isn't running a task in this chat right now." }], isError: true });
+          if (!set) return reply({ content: [{ type: "text", text: "Muggo isn't running a task in this chat right now." }], isError: true });
           const name = String(msg.params?.name ?? "");
           const args = (msg.params?.arguments as Record<string, unknown>) ?? {};
           try {
@@ -99,7 +99,7 @@ export async function mcpServerFor(chatId: string) {
   const unpacked = bridge.replace(`app.asar${sep}`, `app.asar.unpacked${sep}`);
   if (existsSync(unpacked)) bridge = unpacked;
   return {
-    name: "mugsy",
+    name: "muggo",
     command: process.execPath,
     args: [bridge],
     env: [

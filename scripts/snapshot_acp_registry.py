@@ -1,5 +1,5 @@
 """Bundle a snapshot of the official ACP agent registry (github.com/agentclientprotocol/registry)
-into the desktop app, so the AI apps list works even offline. Mugsy also downloads the live
+into the desktop app, so the AI apps list works even offline. Muggo also downloads the live
 registry at runtime and prefers it.   usage: python scripts/snapshot_acp_registry.py <registry-clone>"""
 import base64, json, os, sys
 src = sys.argv[1]

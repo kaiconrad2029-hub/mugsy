@@ -85,7 +85,7 @@ export function HelpersScreen() {
             </div>
             <div className="space-y-5">
               <Field label="Name">
-                <input className="mg-input" value={draft.name} maxLength={32} placeholder="e.g. Inbox Barista" onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+                <input className="mg-input" value={draft.name} maxLength={32} placeholder="e.g. Mailey" onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
               </Field>
               <div>
                 <span className="mg-label">Choose a mug</span>

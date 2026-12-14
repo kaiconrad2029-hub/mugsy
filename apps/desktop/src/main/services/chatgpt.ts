@@ -1,10 +1,10 @@
 /**
- * "Continue with ChatGPT": lets people use their ChatGPT Plus/Pro plan in Mugsy,
+ * "Continue with ChatGPT": lets people use their ChatGPT Plus/Pro plan in Muggo,
  * through OpenAI's official Sign in with ChatGPT flow for open-source apps
  * (developers.openai.com/siwc/token-sharing-open-source).
  *
- *  - Sign-in happens in the user's normal browser; Mugsy never sees their password.
- *  - The first sign-in registers Mugsy (client_id=dynamic_agent_client) and OpenAI
+ *  - Sign-in happens in the user's normal browser; Muggo never sees their password.
+ *  - The first sign-in registers Muggo (client_id=dynamic_agent_client) and OpenAI
  *    issues a client ID for this computer, which we keep for later sign-ins.
  *  - Tokens are encrypted in the OS vault. Access tokens last an hour and are refreshed.
  *  - Requests go to the Responses API with store:false + stream:true, as required.
@@ -116,7 +116,7 @@ export async function signIn(opts: { askConsent?: boolean } = {}): Promise<ChatG
     code_challenge: challenge,
     code_challenge_method: "S256",
   });
-  if (!savedClient) params.set("agent_name_hint", "Mugsy");
+  if (!savedClient) params.set("agent_name_hint", "Muggo");
   if (savedClient && previous?.id_token) params.set("id_token_hint", previous.id_token);
   if (savedClient && previous?.email) params.set("login_hint", previous.email);
   if (opts.askConsent) params.set("prompt", "consent");
@@ -139,9 +139,9 @@ export async function signIn(opts: { askConsent?: boolean } = {}): Promise<ChatG
       const ok = !url.searchParams.get("error");
       res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
       res.end(
-        `<!doctype html><meta charset="utf-8"><title>Mugsy</title><body style="font-family:system-ui;background:#f6efe9;color:#2b1d17;display:grid;place-items:center;height:100vh;margin:0"><div style="text-align:center"><h1>${
+        `<!doctype html><meta charset="utf-8"><title>Muggo</title><body style="font-family:system-ui;background:#f6efe9;color:#2b1d17;display:grid;place-items:center;height:100vh;margin:0"><div style="text-align:center"><h1>${
           ok ? "You're connected ☕" : "Not connected"
-        }</h1><p>You can close this tab and go back to Mugsy.</p></div>`,
+        }</h1><p>You can close this tab and go back to Muggo.</p></div>`,
       );
       clearTimeout(timer);
       resolve(url.searchParams);
@@ -162,7 +162,7 @@ export async function signIn(opts: { askConsent?: boolean } = {}): Promise<ChatG
     let clientId = savedClient;
     const issued = q.get("client_id");
     if (!clientId) {
-      if (!issued || issued === "dynamic_agent_client") throw new Error("OpenAI didn't finish registering Mugsy. Please try again.");
+      if (!issued || issued === "dynamic_agent_client") throw new Error("OpenAI didn't finish registering Muggo. Please try again.");
       clientId = issued;
       await updateSettings({ chatgptClientId: clientId }); // keep it even if the next step fails
     } else if (issued && issued !== clientId) {
@@ -198,7 +198,7 @@ export async function signIn(opts: { askConsent?: boolean } = {}): Promise<ChatG
       ...status,
       message: status.planUsage
         ? `Connected as ${status.email ?? "your ChatGPT account"}.`
-        : "Signed in, but plan usage wasn't allowed. Mugsy can only use a ChatGPT Plus or Pro plan, and you need to allow it on the sign-in page.",
+        : "Signed in, but plan usage wasn't allowed. Muggo can only use a ChatGPT Plus or Pro plan, and you need to allow it on the sign-in page.",
     };
   } finally {
     pending = null;

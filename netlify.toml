@@ -1,4 +1,4 @@
-# Netlify (free tier) — deploys the Mugsy website from the monorepo root.
+# Netlify (free tier) — deploys the Muggo website from the monorepo root.
 [build]
   command = "npm ci --ignore-scripts && npm run build -w @mugsy/website"
   publish = "apps/website/dist"

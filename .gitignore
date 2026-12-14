@@ -9,3 +9,4 @@ release/
 .env.*
 *.tsbuildinfo
 build-extra/
+dev-app-update.yml

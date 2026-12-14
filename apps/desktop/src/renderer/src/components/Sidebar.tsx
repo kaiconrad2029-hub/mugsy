@@ -9,7 +9,7 @@ import {
   IconPlus,
   IconX,
   MugHelperAvatar,
-  MugsyWordmark,
+  MuggoWordmark,
 } from "@mugsy/brand";
 import type { ChatMeta, Helper } from "@shared/types";
 import { useState, type ReactNode } from "react";
@@ -56,7 +56,7 @@ export function Sidebar() {
       <div
         className={`drag flex items-center px-5 ${settings?.platform === "darwin" ? "pt-10" : "pt-5"} pb-3`}
       >
-        <MugsyWordmark size={38} state={logoMood} />
+        <MuggoWordmark size={38} state={logoMood} />
       </div>
 
       <div className="no-drag flex items-center justify-between px-5 pb-2">

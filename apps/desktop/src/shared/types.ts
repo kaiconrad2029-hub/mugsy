@@ -34,7 +34,12 @@ export interface EmailSettings {
   smtpSecure: boolean;
 }
 
-/** free AI services Mugsy can use; when one runs out it moves on to the next */
+/** one connected mailbox (its app password lives in the vault as `emailPassword:<id>`) */
+export interface EmailAccount extends EmailSettings {
+  id: string;
+}
+
+/** free AI services Muggo can use; when one runs out it moves on to the next */
 export type BuiltinProviderId = "chatgpt" | "groq" | "mistral" | "gemini" | "ollama";
 /** a built-in service, `key:<id>` (any API key the user pasted) or `app:<id>` (an AI app on this computer) */
 export type ProviderId = BuiltinProviderId | `key:${string}` | `app:${string}`;
@@ -66,7 +71,7 @@ export interface AiAppInfo {
   version: string;
   icon?: string;
   website?: string;
-  /** how Mugsy runs it on this computer; null = no build for this computer */
+  /** how Muggo runs it on this computer; null = no build for this computer */
   via: "download" | "npx" | "uvx" | null;
   /** downloaded already (download) or tool available (npx/uvx) */
   installed: boolean;
@@ -87,7 +92,7 @@ export interface ChatGptStatus {
 
 export interface Settings {
   theme: ThemeMode;
-  /** preferred Groq model (Mugsy falls back to Groq's other models when it runs out) */
+  /** preferred Groq model (Muggo falls back to Groq's other models when it runs out) */
   model: string;
   /** which AI services to use, in order. The first one that has room left does the work. */
   providerOrder: ProviderId[];
@@ -112,7 +117,9 @@ export interface Settings {
   /** how many helpers may work at the same time (each is a separate Groq conversation) */
   maxParallel: number;
   allowedFolders: string[];
-  email: EmailSettings;
+  /** @deprecated single account from before v0.1.4 — moved into emailAccounts on load */
+  email?: EmailSettings;
+  emailAccounts: EmailAccount[];
   helpers: Helper[];
   /** chat that was open last time */
   lastChatId?: string;
@@ -128,7 +135,8 @@ export interface SettingsView extends Settings {
   /** display names for every entry of providerOrder */
   providerNames: Record<string, string>;
   chatgpt: ChatGptStatus;
-  hasEmailPassword: boolean;
+  /** account id → its password is saved */
+  emailReady: Record<string, boolean>;
   vault: VaultStatus;
   platform: string;
   homeDir: string;
@@ -160,7 +168,7 @@ export interface SavedSiteInput {
   password?: string;
 }
 
-export type SecretName = "groqKey" | "mistralKey" | "geminiKey" | "emailPassword" | "chatgptAuth" | `apiKey:${string}`;
+export type SecretName = "groqKey" | "mistralKey" | "geminiKey" | "emailPassword" | "chatgptAuth" | `apiKey:${string}` | `emailPassword:${string}`;
 
 export interface PlannedOp {
   id: string;
@@ -272,6 +280,20 @@ export interface ActivityEntry {
 }
 
 /** main → renderer */
+export interface UpdateStatus {
+  /** unsupported = running from source (updates are for the installed app) */
+  state: "idle" | "checking" | "none" | "available" | "downloading" | "ready" | "error" | "unsupported";
+  /** the version this computer runs */
+  current: string;
+  /** the newer version, once one is found */
+  version?: string;
+  percent?: number;
+  message?: string;
+  /** true where Muggo can install the update itself (Windows, Linux AppImage) */
+  canInstall: boolean;
+  checkedAt?: number;
+}
+
 export type AppEvent =
   | { type: "chats"; chats: ChatMeta[] }
   | { type: "item"; chatId: string; item: ChatItem }
@@ -284,7 +306,8 @@ export type AppEvent =
   | { type: "activity"; entry: ActivityEntry }
   | { type: "focus-browser"; chatId: string }
   | { type: "app-progress"; id: string; text: string }
-  | { type: "app-login"; id: string; text: string };
+  | { type: "app-login"; id: string; text: string }
+  | { type: "update"; status: UpdateStatus };
 
 export interface Rect {
   x: number;

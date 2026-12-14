@@ -11,7 +11,7 @@ import {
   IconStop,
   MUG_VARIANTS,
   MugHelperAvatar,
-  MugsyWordmark,
+  MuggoWordmark,
   type MugState,
   type MugVariant,
 } from "@mugsy/brand";
@@ -119,7 +119,7 @@ export function AppPreview() {
           ? "happy"
           : "idle";
   const running = phase === "thinking" || phase === "working";
-  const name = mug === "terracotta" ? "Mugsy" : (MUG_VARIANTS.find((m) => m.id === mug)?.name.split(" ")[0] ?? "Mugsy");
+  const name = mug === "terracotta" ? "Muggo" : (MUG_VARIANTS.find((m) => m.id === mug)?.name.split(" ")[0] ?? "Muggo");
 
   const NAV: { id: View; label: string; icon: ReactNode }[] = [
     { id: "chat", label: "Helper Chat", icon: <IconChat size={18} /> },
@@ -129,20 +129,20 @@ export function AppPreview() {
   ];
 
   return (
-    <div className="mx-auto max-w-6xl overflow-hidden mg-card-strong rounded-4xl" role="region" aria-label="Interactive preview of the Mugsy desktop app">
+    <div className="mx-auto max-w-6xl overflow-hidden mg-card-strong rounded-4xl" role="region" aria-label="Interactive preview of the Muggo desktop app">
       {/* title bar */}
       <div className="flex items-center gap-2 border-b-[3px] border-outline bg-tile px-4 py-2.5">
         <span className="h-3 w-3 rounded-full bg-accent" />
         <span className="h-3 w-3 rounded-full bg-latte-200" />
         <span className="h-3 w-3 rounded-full bg-foam-300" />
-        <span className="mx-auto text-xs font-bold text-ink-soft">Mugsy — interactive preview (try clicking!)</span>
+        <span className="mx-auto text-xs font-bold text-ink-soft">Muggo — interactive preview (try clicking!)</span>
       </div>
 
       <div className="grid min-h-[520px] grid-cols-1 md:grid-cols-[190px_1fr_220px]">
         {/* sidebar */}
         <aside className="hidden flex-col gap-1 border-r-2 border-line bg-card p-3 md:flex">
           <div className="mb-3 px-1">
-            <MugsyWordmark size={28} variant={mug} state={mugState} />
+            <MuggoWordmark size={28} variant={mug} state={mugState} />
           </div>
           {NAV.map((n) => (
             <button
@@ -289,7 +289,7 @@ export function AppPreview() {
                     </div>
                   ))}
                 </div>
-                <p className="pt-2 text-xs text-ink-soft">Each chat gets its own browser tab inside Mugsy, and reads compact page snapshots to save tokens.</p>
+                <p className="pt-2 text-xs text-ink-soft">Each chat gets its own browser tab inside Muggo, and reads compact page snapshots to save tokens.</p>
               </div>
             </div>
           ) : null}
@@ -341,7 +341,7 @@ export function AppPreview() {
               <span className="mg-tile h-14 w-14 border-dashed">
                 <IconFolder size={30} />
               </span>
-              Files and pages Mugsy touches show up here.
+              Files and pages Muggo touches show up here.
             </div>
           )}
         </aside>

@@ -1,10 +1,10 @@
 /**
- * The "AI brain": every free AI service Mugsy can talk to, and the switching logic.
+ * The "AI brain": every free AI service Muggo can talk to, and the switching logic.
  *
  * Most speak the OpenAI chat-completions format, so one SDK covers them. A ChatGPT
  * plan (Sign in with ChatGPT) uses the Responses API instead — see services/chatgpt.ts.
  * Each (service, model) pair has its OWN free allowance, so when one runs out —
- * or asks us to slow down — Mugsy simply moves to the next pair in the user's order:
+ * or asks us to slow down — Muggo simply moves to the next pair in the user's order:
  *
  *   ChatGPT plan → Groq gpt-oss-120b → Groq gpt-oss-20b → Groq llama-3.3-70b → Mistral → Gemini → Ollama
  *
@@ -349,7 +349,7 @@ export async function think(
       const others = (["groq", "mistral", "gemini"] as ProviderId[]).filter((p) => !providerReady(p, s)).map((p) => nameOf(p, s));
       throw new NoBrainError(
         `Your free AI allowance is used up for now — it comes back in ${humanTime(wait)}.` +
-          (others.length ? ` Add another free AI (${others.join(" or ")}) in Settings → AI brain and Mugsy will switch to it automatically.` : ""),
+          (others.length ? ` Add another free AI (${others.join(" or ")}) in Settings → AI brain and Muggo will switch to it automatically.` : ""),
       );
     }
 
@@ -452,7 +452,7 @@ export function explain(e: unknown, name = "the AI service"): string {
   if (e instanceof NoBrainError || e instanceof ChatGptError) return e.message;
   if (e instanceof APIError) {
     if (e.status === 401 || e.status === 403) return `${name} rejected the API key. Double-check it in Settings → AI brain.`;
-    if (e.status === 429) return `${name}'s free limit was reached. Mugsy will switch to another AI if you add one in Settings → AI brain.`;
+    if (e.status === 429) return `${name}'s free limit was reached. Muggo will switch to another AI if you add one in Settings → AI brain.`;
     return `${name} error ${e.status ?? ""}: ${e.message}`;
   }
   const msg = e instanceof Error ? e.message : String(e);
@@ -462,7 +462,7 @@ export function explain(e: unknown, name = "the AI service"): string {
 
 /* ---------------- ChatGPT plan: chat format ⇄ Responses API ---------------- */
 
-const NAMESPACE = "mugsy";
+const NAMESPACE = "muggo";
 
 async function viaChatGpt(
   model: string,
@@ -499,7 +499,7 @@ async function viaChatGpt(
     model,
     instructions,
     input,
-    tools: [{ type: "namespace", name: NAMESPACE, description: "Mugsy's desktop tools: files, email and the app's browser tab.", tools: fns }],
+    tools: [{ type: "namespace", name: NAMESPACE, description: "Muggo's desktop tools: files, email and the app's browser tab.", tools: fns }],
     ...(withReasoning ? { reasoning: { effort: getSettings().tokenSaver ? "low" : "medium" } } : {}),
     signal,
   });
@@ -518,7 +518,7 @@ async function viaChatGpt(
           content: r.text,
           refusal: null,
           ...(r.calls.length
-            ? { tool_calls: r.calls.map((c) => ({ id: c.call_id, type: "function" as const, function: { name: c.name.replace(/^mugsy[.:/]/, ""), arguments: c.arguments } })) }
+            ? { tool_calls: r.calls.map((c) => ({ id: c.call_id, type: "function" as const, function: { name: c.name.replace(/^mug(?:go|sy)[.:/]/, ""), arguments: c.arguments } })) }
             : {}),
         },
       },

@@ -6,10 +6,10 @@ import { join } from "node:path";
 import type { Helper, ProviderId, Settings } from "../../shared/types";
 
 const DEFAULT_HELPERS: Helper[] = [
-  { id: "mugsy", name: "Mugsy", variant: "terracotta", specialty: "general", instructions: "" },
-  { id: "inbox-barista", name: "Inbox Barista", variant: "classic-cream", specialty: "inbox", instructions: "" },
-  { id: "file-roaster", name: "File Roaster", variant: "dark-roast", specialty: "files", instructions: "" },
-  { id: "web-runner", name: "Web Runner", variant: "travel-tumbler", specialty: "web", instructions: "" },
+  { id: "mugsy", name: "Muggo", variant: "terracotta", specialty: "general", instructions: "" },
+  { id: "inbox-barista", name: "Mailey", variant: "classic-cream", specialty: "inbox", instructions: "" },
+  { id: "file-roaster", name: "Filo", variant: "dark-roast", specialty: "files", instructions: "" },
+  { id: "web-runner", name: "Browsy", variant: "travel-tumbler", specialty: "web", instructions: "" },
 ];
 
 export const defaultSettings = (): Settings => ({
@@ -29,16 +29,7 @@ export const defaultSettings = (): Settings => ({
   tokenSaver: true,
   maxParallel: 3,
   allowedFolders: [homedir()],
-  email: {
-    preset: "",
-    user: "",
-    imapHost: "",
-    imapPort: 993,
-    imapSecure: true,
-    smtpHost: "",
-    smtpPort: 465,
-    smtpSecure: true,
-  },
+  emailAccounts: [],
   helpers: DEFAULT_HELPERS,
 });
 
@@ -53,6 +44,8 @@ function fixOrder(order: unknown, keys: { id: string }[] = []): ProviderId[] {
   // ChatGPT (newest) goes first when an older settings file doesn't know about it yet
   return missing.includes("chatgpt") ? [...new Set<ProviderId>(["chatgpt", ...valid, ...missing])] : [...new Set([...valid, ...missing])];
 }
+
+const OLD_NAMES: Record<string, string> = { mugsy: "Mugsy", "inbox-barista": "Inbox Barista", "file-roaster": "File Roaster", "web-runner": "Web Runner" };
 
 const file = () => join(app.getPath("userData"), "settings.json");
 
@@ -71,9 +64,13 @@ export function getSettings(): Settings {
       cache = {
         ...defaults,
         ...saved,
-        email: { ...defaults.email, ...(saved.email ?? {}) },
         helpers: saved.helpers?.length ? saved.helpers : defaults.helpers,
       };
+      // v0.1.4 renamed the app (Mugsy → Muggo) and gave the mugs friendlier names; names you changed yourself stay
+      cache.helpers = cache.helpers.map((h) => (OLD_NAMES[h.id] === h.name ? { ...h, name: DEFAULT_HELPERS.find((d) => d.id === h.id)!.name } : h));
+      // before v0.1.4 there was one email account in `email`
+      if (!Array.isArray(saved.emailAccounts)) cache.emailAccounts = saved.email?.user ? [{ ...saved.email, id: "main" }] : [];
+      delete cache.email;
       cache.apiKeys = cache.apiKeys ?? [];
       cache.providerOrder = fixOrder(cache.providerOrder, cache.apiKeys);
     } else {
@@ -90,8 +87,9 @@ export async function updateSettings(patch: Partial<Settings>): Promise<Settings
   const next: Settings = {
     ...current,
     ...patch,
-    email: { ...current.email, ...(patch.email ?? {}) },
   };
+  delete next.email;
+  next.emailAccounts = (next.emailAccounts ?? []).filter((a) => a && a.id && a.user);
   next.maxSteps = Math.min(60, Math.max(1, Math.round(next.maxSteps || 15)));
   next.maxParallel = Math.min(6, Math.max(1, Math.round(next.maxParallel || 3)));
   if (!next.helpers.length) next.helpers = defaultSettings().helpers;

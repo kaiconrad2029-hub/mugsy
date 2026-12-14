@@ -1,4 +1,4 @@
-# Builds the Mugsy website and puts the finished files on the `wasmer-site` branch,
+# Builds the Muggo website and puts the finished files on the `wasmer-site` branch,
 # in the shape of Wasmer's static-website template (Staticfile + public/ + settings/).
 # Wasmer Edge is connected to that branch, so every update goes live automatically.
 name: Website for Wasmer

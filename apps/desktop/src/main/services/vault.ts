@@ -64,8 +64,8 @@ export async function vaultStatus(): Promise<VaultStatus> {
 async function encrypt(plain: string): Promise<string> {
   if (!(await safeStorage.isAsyncEncryptionAvailable())) {
     throw new Error(
-      "Your operating system's secure storage isn't available, so Mugsy won't save this secret. " +
-        "On Linux, install/unlock a keyring (GNOME Keyring or KWallet) and restart Mugsy.",
+      "Your operating system's secure storage isn't available, so Muggo won't save this secret. " +
+        "On Linux, install/unlock a keyring (GNOME Keyring or KWallet) and restart Muggo.",
     );
   }
   return (await safeStorage.encryptStringAsync(plain)).toString("base64");

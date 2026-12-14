@@ -94,7 +94,7 @@ function ChatView({ chat }: { chat: ChatSnapshot }) {
           <div className="min-w-0 flex-1">
             <p className="truncate font-extrabold leading-tight">{chat.meta.title}</p>
             <p className="truncate text-xs font-semibold text-ink-soft">
-              with {helper?.name ?? "Mugsy"}
+              with {helper?.name ?? "Muggo"}
               {running > 1 ? ` · ${running} helpers working at once` : ""}
             </p>
           </div>
@@ -210,8 +210,8 @@ function ChatView({ chat }: { chat: ChatSnapshot }) {
                   !settings?.hasBrain
                     ? "Connect a free AI in Settings to start"
                     : busy
-                      ? `${helper?.name ?? "Mugsy"} is on it — feel free to switch chats`
-                      : `Ask ${helper?.name ?? "Mugsy"} to do something…`
+                      ? `${helper?.name ?? "Muggo"} is on it — feel free to switch chats`
+                      : `Ask ${helper?.name ?? "Muggo"} to do something…`
                 }
                 className="max-h-40 w-full resize-none bg-transparent py-3 text-[15px] text-ink placeholder:text-ink-soft/70 focus:outline-none"
               />
@@ -287,9 +287,9 @@ function Welcome({
             <p className="text-sm font-extrabold uppercase tracking-wider text-accent">
               {greeting()} <IconCup size={20} className="-mt-1 ml-0.5 inline-block" />
             </p>
-            <h1 className="mt-1 text-3xl font-black leading-tight">I'm {helper?.name ?? "Mugsy"}. What can I brew up for you?</h1>
+            <h1 className="mt-1 text-3xl font-black leading-tight">I'm {helper?.name ?? "Muggo"}. What can I brew up for you?</h1>
             <p className="mt-2 text-sm text-ink-soft">
-              Each chat is its own task. Start a few at once — every helper keeps working while you switch chats or minimize Mugsy.
+              Each chat is its own task. Start a few at once — every helper keeps working while you switch chats or minimize Muggo.
             </p>
           </div>
         </div>

@@ -5,7 +5,7 @@
  * (ChatGPT), Claude, Gemini CLI, GitHub Copilot, Kiro, Kimi Code, Qwen Code,
  * OpenCode, Cursor, Cline, Grok Build, Mistral Vibe, Factory Droid, Qoder and more.
  *
- * Mugsy runs each app's own, unmodified program and talks to it over ACP — the
+ * Muggo runs each app's own, unmodified program and talks to it over ACP — the
  * supported way to use these apps from another interface. It never copies their
  * sign-in tokens. The user signs in through the app itself.
  */
@@ -111,11 +111,11 @@ export function findCommand(name: string): string | null {
   return null;
 }
 
-/* ------------------------ Mugsy's own Node.js ---------------------------
+/* ------------------------ Muggo's own Node.js ---------------------------
  * Many AI apps are published as npm packages. Instead of asking people to install
- * Node.js (often impossible on school or work computers), Mugsy uses the Node.js
+ * Node.js (often impossible on school or work computers), Muggo uses the Node.js
  * that is already built into it (Electron, run with ELECTRON_RUN_AS_NODE=1) and a
- * bundled copy of npm, installing each app into Mugsy's own folder. No admin rights.
+ * bundled copy of npm, installing each app into Muggo's own folder. No admin rights.
  */
 
 const unpacked = (p: string) => {
@@ -136,7 +136,7 @@ async function npmPaths() {
         await rm(dest, { recursive: true, force: true });
         await mkdir(dest, { recursive: true });
         const r = spawnSync(systemTar(), ["-xzf", archive, "-C", dest], { encoding: "utf8", windowsHide: true });
-        if (r.status !== 0) throw new Error(`Couldn't prepare Mugsy's app installer: ${(r.stderr || r.error?.message || "").slice(0, 200)}`);
+        if (r.status !== 0) throw new Error(`Couldn't prepare Muggo's app installer: ${(r.stderr || r.error?.message || "").slice(0, 200)}`);
       }
       npmDir = dir;
     } else {
@@ -157,7 +157,7 @@ function systemTar() {
 
 const shimDir = () => join(agentsDir(), ".bin");
 
-/** `node`, `npm` and `npx` commands that point at Mugsy's built-in Node, for apps that start helpers themselves */
+/** `node`, `npm` and `npx` commands that point at Muggo's built-in Node, for apps that start helpers themselves */
 async function ensureShims() {
   const dir = shimDir();
   await mkdir(dir, { recursive: true });
@@ -214,7 +214,7 @@ async function installNpm(a: RegistryAgent, t: PkgTarget, onProgress: (text: str
   if (npmBin(dir, t.package, a.id)) return;
   await ensureShims();
   await mkdir(dir, { recursive: true });
-  await writeFile(join(dir, "package.json"), JSON.stringify({ name: "mugsy-ai-app", private: true }));
+  await writeFile(join(dir, "package.json"), JSON.stringify({ name: "muggo-ai-app", private: true }));
   onProgress(`Downloading ${a.name} (first time only)…`);
   const { npm } = await npmPaths();
   await new Promise<void>((resolve, reject) => {
@@ -260,7 +260,7 @@ export async function registry(): Promise<RegistryAgent[]> {
       await writeFile(cacheFile, JSON.stringify({ agents }), "utf8");
     }
   } catch {
-    /* offline: use the cached copy or the one shipped with Mugsy */
+    /* offline: use the cached copy or the one shipped with Muggo */
   }
   if (!agents) {
     try {
@@ -329,7 +329,7 @@ export async function listApps(s: Settings = getSettings()): Promise<AiAppInfo[]
 
 /* ------------------------------- install --------------------------------- */
 
-/** Download (and check) an app's official build into Mugsy's folder. npx/uvx apps download themselves on first run. */
+/** Download (and check) an app's official build into Muggo's folder. npx/uvx apps download themselves on first run. */
 export async function installApp(id: string, onProgress: (text: string) => void = () => {}): Promise<void> {
   const a = (await registry()).find((x) => x.id === id);
   if (!a) throw new Error("That AI app isn't in the registry any more.");

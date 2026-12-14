@@ -144,7 +144,7 @@ export const webTools = [
   defineTool<{ site_id: string }>({
     name: "login_to_saved_site",
     description:
-      "Sign in to one of the user's Saved Sites. Mugsy fills the username and password locally from the OS vault — you never see the password. If 2FA/CAPTCHA appears, the user is asked to finish it.",
+      "Sign in to one of the user's Saved Sites. Muggo fills the username and password locally from the OS vault — you never see the password. If 2FA/CAPTCHA appears, the user is asked to finish it.",
     parameters: {
       type: "object",
       properties: { site_id: { type: "string", description: "id (or exact name/domain) from list_saved_sites" } },
@@ -164,7 +164,7 @@ export const webTools = [
       const ok = await ctx.ask(
         "human",
         `${site.name} needs you for a moment`,
-        `${res.note}\nPlease complete it in the browser panel on the right, then click Continue. Mugsy never solves CAPTCHAs or reads your codes.`,
+        `${res.note}\nPlease complete it in the browser panel on the right, then click Continue. Muggo never solves CAPTCHAs or reads your codes.`,
         "I'm done — continue",
       );
       if (!ok) return "The user cancelled the sign-in.";

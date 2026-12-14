@@ -290,7 +290,7 @@ export function AiAppsSection() {
       <p className="mg-hint mt-2">
         Click Connect, sign in on the AI's own page, done — nothing else to
         install. Apps come from the official Agent Client Protocol list (the one
-        Zed and JetBrains use). Mugsy runs each app's own program inside its own
+        Zed and JetBrains use). Muggo runs each app's own program inside its own
         folder and never sees your password or copies your sign-in.
       </p>
     </div>

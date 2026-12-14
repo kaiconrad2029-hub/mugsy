@@ -42,7 +42,7 @@ export function assertAllowed(absPath: string): string {
   const norm = (x: string) => (caseInsensitive ? x.toLowerCase() : x);
   if (!roots.some((r) => inside(norm(absPath), norm(r)))) {
     throw new Error(
-      `"${absPath}" is outside Mugsy's allowed folders (${roots.join(", ")}). ` +
+      `"${absPath}" is outside Muggo's allowed folders (${roots.join(", ")}). ` +
         "Ask the user to add it in Settings → Automation & Permissions.",
     );
   }

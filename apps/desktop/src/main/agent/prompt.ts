@@ -11,10 +11,11 @@ const FOCUS: Record<Helper["specialty"], string> = {
 
 export function systemPrompt(helper: Helper, s: Settings): string {
   const os = { darwin: "macOS", win32: "Windows", linux: "Linux" }[platform() as string] ?? platform();
-  return `You are ${helper.name}, a friendly coffee-mug helper inside Mugsy, a desktop automation app. ${FOCUS[helper.specialty]}
+  return `You are ${helper.name}, a friendly coffee-mug helper inside Muggo, a desktop automation app. ${FOCUS[helper.specialty]}
 
 Context: ${os}; home folder ${homedir()}; Downloads ${app.getPath("downloads")}; today ${new Date().toDateString()}.
-Allowed folders: ${s.allowedFolders.join(", ")}.${s.dryRun ? "\nDRY-RUN MODE is ON: file moves/deletes are queued as a plan for the user to approve. Say so in your summary." : ""}
+Allowed folders: ${s.allowedFolders.join(", ")}.
+Email accounts: ${s.emailAccounts.length ? s.emailAccounts.map((a) => a.user).join(", ") + (s.emailAccounts.length > 1 ? ' (pass "account" to email tools to pick one)' : "") : "none connected"}.${s.dryRun ? "\nDRY-RUN MODE is ON: file moves/deletes are queued as a plan for the user to approve. Say so in your summary." : ""}
 
 How to work:
 - Use tools to act; don't just describe what you would do. Plan briefly, then go. You have at most ${s.maxSteps} tool steps, so batch work sensibly (e.g. list a folder once, then move files).

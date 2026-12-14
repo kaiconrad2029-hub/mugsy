@@ -1,10 +1,10 @@
 {
   "name": "@mugsy/desktop",
-  "productName": "Mugsy",
+  "productName": "Muggo",
   "version": "0.1.4",
   "private": true,
-  "description": "Mugsy — your free, open-source desktop AI automation helper.",
-  "author": "The Mugsy contributors",
+  "description": "Muggo — your free, open-source desktop AI automation helper.",
+  "author": "The Muggo contributors",
   "license": "MIT",
   "homepage": "https://github.com/kaiconrad2029-hub/mugsy",
   "repository": {
@@ -26,6 +26,7 @@
     "postinstall": "electron-builder install-app-deps"
   },
   "dependencies": {
+    "electron-updater": "^6.8.11",
     "imapflow": "^2.12.2",
     "mailparser": "^3.15.4",
     "mammoth": "^1.13.1",

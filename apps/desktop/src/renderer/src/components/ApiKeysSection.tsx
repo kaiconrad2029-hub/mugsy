@@ -6,7 +6,7 @@ import { Field, Notice } from "./ui";
 
 const clean = (e: unknown) => (e instanceof Error ? e.message : String(e)).replace(/^Error invoking remote method '[^']+': (Error: )?/, "");
 
-/** Paste a key from any AI service; Mugsy works out the service and lists its models. */
+/** Paste a key from any AI service; Muggo works out the service and lists its models. */
 export function ApiKeysSection() {
   const settings = useStore((s) => s.settings)!;
   return (
@@ -59,7 +59,7 @@ function SavedKey({ entry }: { entry: ApiKeyEntry }) {
           className="mg-btn-ghost px-2"
           title="Remove this key"
           onClick={async () => {
-            if (window.confirm(`Remove the ${entry.label} key from Mugsy?`)) setSettings(await window.mugsy.keys.remove(entry.id));
+            if (window.confirm(`Remove the ${entry.label} key from Muggo?`)) setSettings(await window.mugsy.keys.remove(entry.id));
           }}
         >
           <IconX size={14} />
@@ -162,7 +162,7 @@ function AddKey() {
       {stage.step === "which" ? (
         <div>
           <p className="text-sm font-bold">Which service is this key from?</p>
-          <p className="mg-hint">Several services use keys that look like this one, so Mugsy only sends it to the one you pick.</p>
+          <p className="mg-hint">Several services use keys that look like this one, so Muggo only sends it to the one you pick.</p>
           <div className="mt-2.5 flex flex-wrap gap-2">
             {stage.options.map((o) => (
               <button key={o.service} className="mg-btn px-3 py-1.5 text-sm" disabled={busy} onClick={() => tryService(o)}>
@@ -212,7 +212,7 @@ function AddKey() {
       {stage.step === "model" ? (
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Name in Mugsy">
+            <Field label="Name in Muggo">
               <input className="mg-input text-sm" value={label} onChange={(e) => setLabel(e.target.value)} />
             </Field>
             <Field label="Model" hint={stage.models.length ? "Picked a good one for you — change it if you like." : "This service didn't list its models; type one."}>

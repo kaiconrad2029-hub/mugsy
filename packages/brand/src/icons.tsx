@@ -1,7 +1,7 @@
 import type { ReactNode, SVGProps } from "react";
 
 /**
- * Mugsy coffee-house icon set — drawn in the same cartoon style as the mug helpers:
+ * Muggo coffee-house icon set — drawn in the same cartoon style as the mug helpers:
  * chunky espresso outlines, flat coffee colours, a soft shade and a white highlight.
  * Colours are fixed (like stickers) so they read on both the latte and espresso themes.
  * Drawn on a 48×48 grid.
@@ -438,7 +438,7 @@ export const IconMoon = (p: IconProps) => (
   </Svg>
 );
 
-/** System — a little monitor with Mugsy's glowing eyes */
+/** System — a little monitor with Muggo's glowing eyes */
 export const IconMonitor = (p: IconProps) => (
   <Svg {...p}>
     <path d="M18 36l-2 6h16l-2-6" fill={LATTE} />

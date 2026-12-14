@@ -3,7 +3,7 @@
  * (`npm run ui -w @mugsy/desktop` for design work). It fakes settings + chats and
  * plays a scripted task so every screen can be explored without a Groq key.
  */
-import type { MugsyApi } from "../../../preload";
+import type { MuggoApi } from "../../../preload";
 import type { AiAppInfo, AppEvent, ChatItem, ChatMeta, ChatSnapshot, EmailProviderInfo, RunState, SavedSite, SettingsView } from "@shared/types";
 
 const IDLE: RunState = { phase: "idle", step: 0, maxSteps: 15 };
@@ -30,16 +30,16 @@ export function installMockApiIfNeeded() {
     tokenSaver: true,
     maxParallel: 3,
     allowedFolders: ["/Users/you"],
-    email: { preset: "", user: "", imapHost: "", imapPort: 993, imapSecure: true, smtpHost: "", smtpPort: 465, smtpSecure: true },
+    emailAccounts: [],
     helpers: [
-      { id: "mugsy", name: "Mugsy", variant: "terracotta", specialty: "general", instructions: "" },
-      { id: "inbox-barista", name: "Inbox Barista", variant: "classic-cream", specialty: "inbox", instructions: "" },
-      { id: "file-roaster", name: "File Roaster", variant: "dark-roast", specialty: "files", instructions: "" },
-      { id: "web-runner", name: "Web Runner", variant: "travel-tumbler", specialty: "web", instructions: "" },
+      { id: "mugsy", name: "Muggo", variant: "terracotta", specialty: "general", instructions: "" },
+      { id: "inbox-barista", name: "Mailey", variant: "classic-cream", specialty: "inbox", instructions: "" },
+      { id: "file-roaster", name: "Filo", variant: "dark-roast", specialty: "files", instructions: "" },
+      { id: "web-runner", name: "Browsy", variant: "travel-tumbler", specialty: "web", instructions: "" },
     ],
     hasBrain: new URLSearchParams(location.search).has("key"),
     providerKeys: { chatgpt: false, groq: new URLSearchParams(location.search).has("key"), mistral: false, gemini: false, ollama: false },
-    hasEmailPassword: false,
+    emailReady: {},
     vault: { available: true, weak: false },
     platform: "preview",
     homeDir: "/Users/you",
@@ -196,7 +196,7 @@ export function installMockApiIfNeeded() {
       appPasswordUrl: "https://myaccount.google.com/apppasswords",
       steps: [
         "Turn on 2-Step Verification for your Google Account (Google only offers app passwords after that).",
-        "Open the App passwords page, type “Mugsy” as the name and click Create.",
+        "Open the App passwords page, type “Muggo” as the name and click Create.",
         "Copy the 16-letter password Google shows and paste it below.",
       ],
       note: "School and work Google accounts usually can't make app passwords — use a personal Gmail.",
@@ -208,17 +208,17 @@ export function installMockApiIfNeeded() {
       name: "Outlook / Hotmail",
       supported: false,
       steps: [],
-      note: "Microsoft turned off app-password access for Outlook.com mailboxes. It needs “Sign in with Microsoft”, which Mugsy doesn't have yet.",
+      note: "Microsoft turned off app-password access for Outlook.com mailboxes. It needs “Sign in with Microsoft”, which Muggo doesn't have yet.",
       servers: { imapHost: "outlook.office365.com", imapPort: 993, imapSecure: true, smtpHost: "smtp.office365.com", smtpPort: 587, smtpSecure: false },
       detectedBy: "domain",
     },
   };
 
-  const api: MugsyApi = {
+  const api: MuggoApi = {
     settings: {
       get: async () => settings,
       update: async (patch) => {
-        settings = { ...settings, ...patch, email: { ...settings.email, ...(patch.email ?? {}) } };
+        settings = { ...settings, ...patch };
         settings.providerKeys = { ...settings.providerKeys, ollama: settings.useOllama };
         settings.hasBrain = Object.values(settings.providerKeys).some(Boolean);
         return settings;
@@ -226,7 +226,6 @@ export function installMockApiIfNeeded() {
     },
     secrets: {
       set: async (name, value) => {
-        if (name === "emailPassword") return (settings = { ...settings, hasEmailPassword: !!value });
         const id = name.replace("Key", "") as "groq" | "mistral" | "gemini";
         const providerKeys = { ...settings.providerKeys, [id]: !!value };
         return (settings = { ...settings, providerKeys, hasBrain: Object.values(providerKeys).some(Boolean) });
@@ -324,11 +323,22 @@ export function installMockApiIfNeeded() {
       },
       connect: async (address) => {
         await wait(900);
-        settings = { ...settings, hasEmailPassword: true, email: { ...settings.email, user: address } };
+        const old = settings.emailAccounts.find((a) => a.user === address);
+        const id = old?.id ?? `acct-${Date.now()}`;
+        const acct = { preset: "", user: address, imapHost: "", imapPort: 993, imapSecure: true, smtpHost: "", smtpPort: 465, smtpSecure: true, id };
+        settings = {
+          ...settings,
+          emailAccounts: old ? settings.emailAccounts.map((a) => (a.id === id ? acct : a)) : [...settings.emailAccounts, acct],
+          emailReady: { ...settings.emailReady, [id]: true },
+        };
         return { ok: true, message: "Connected (preview).", settings };
       },
       test: async () => ({ ok: true, message: "Preview mode — pretend inbox has 3 unread emails." }),
-      disconnect: async () => (settings = { ...settings, hasEmailPassword: false, email: { ...settings.email, user: "" } }),
+      disconnect: async (id) => {
+        const emailReady = { ...settings.emailReady };
+        delete emailReady[id];
+        return (settings = { ...settings, emailAccounts: settings.emailAccounts.filter((a) => a.id !== id), emailReady });
+      },
     },
     sites: {
       list: async () => sites,
@@ -390,6 +400,11 @@ export function installMockApiIfNeeded() {
         upd(chatId, (c) => (c.browser = { open: false }));
         emit({ type: "browser", chatId, status: { open: false } });
       },
+    },
+    update: {
+      status: async () => ({ state: "idle", current: "0.1.4", canInstall: true }),
+      check: async () => ({ state: "none", current: "0.1.4", canInstall: true }),
+      install: async () => false,
     },
     os: {
       pickFolder: async () => "/Users/you/Projects",
