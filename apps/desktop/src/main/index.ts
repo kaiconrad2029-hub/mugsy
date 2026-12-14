@@ -2,7 +2,11 @@ import { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell } from "electro
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { AppEvent, EmailSettings, ProviderId, Rect, SavedSiteInput, SecretName, Settings, SettingsView, ThemeMode } from "../shared/types";
-import { providerReady, refreshChatgptReady, testProvider } from "./agent/brain";
+import { closeAllAppSessions, checkApp, signInApp } from "./agent/acp";
+import { installApp, listApps, registry, setAppEnabled, uninstallApp } from "./agent/apps";
+import { nameOf, providerReady, refreshChatgptReady, testProvider } from "./agent/brain";
+import { addKey, guessService, removeKey, testKey, updateKey } from "./agent/keys";
+import { stopMcpHost } from "./agent/mcpHost";
 import { cancelSignIn, signIn as chatgptSignIn, signOut as chatgptSignOut, MANAGE_USAGE_URL } from "./services/chatgpt";
 import { Workers } from "./agent/loop";
 import { applyPlannedOps } from "./agent/tools/files";
@@ -30,14 +34,9 @@ async function view(s: Settings = getSettings()): Promise<SettingsView> {
   return {
     ...s,
     chatgpt,
-    hasBrain: s.providerOrder.some((p) => providerReady(p, s)),
-    providerKeys: {
-      chatgpt: providerReady("chatgpt", s),
-      groq: providerReady("groq", s),
-      mistral: providerReady("mistral", s),
-      gemini: providerReady("gemini", s),
-      ollama: s.useOllama,
-    },
+    hasBrain: s.providerOrder.some((p) => p.startsWith("app:") || providerReady(p, s)),
+    providerKeys: Object.fromEntries(s.providerOrder.map((p) => [p, p.startsWith("app:") ? true : providerReady(p, s)])),
+    providerNames: Object.fromEntries(s.providerOrder.map((p) => [p, nameOf(p, s)])),
     hasEmailPassword: hasSecret("emailPassword"),
     vault: await vaultStatus(),
     platform: process.platform,
@@ -135,6 +134,35 @@ function registerIpc() {
     return view();
   });
   ipcMain.handle("chatgpt:manageUsage", () => shell.openExternal(MANAGE_USAGE_URL));
+
+  /* any API key */
+  ipcMain.handle("keys:guess", (_e, key: string) => guessService(String(key)));
+  ipcMain.handle("keys:test", (_e, key: string, baseURL: string, service?: string) => testKey(String(key), String(baseURL), service ? String(service) : "custom"));
+  ipcMain.handle("keys:add", async (_e, input: { key: string; service: string; label: string; baseURL: string; model: string }) => view(await addKey(input)));
+  ipcMain.handle("keys:update", async (_e, id: string, patch: { label?: string; model?: string }) => view(await updateKey(String(id), patch)));
+  ipcMain.handle("keys:remove", async (_e, id: string) => view(await removeKey(String(id))));
+  ipcMain.handle("keys:models", async (_e, id: string) => {
+    const k = getSettings().apiKeys.find((x) => x.id === id);
+    const secret = k ? await getSecret(`apiKey:${k.id}`) : null;
+    return k && secret ? testKey(secret, k.baseURL, k.service) : { ok: false, message: "Key not found." };
+  });
+
+  /* AI apps (ACP) */
+  ipcMain.handle("apps:list", () => listApps());
+  ipcMain.handle("apps:install", async (_e, id: string) => {
+    await installApp(String(id), (text) => send({ type: "app-progress", id: String(id), text }));
+    return listApps();
+  });
+  ipcMain.handle("apps:uninstall", async (_e, id: string) => {
+    await uninstallApp(String(id));
+    return listApps();
+  });
+  ipcMain.handle("apps:check", (_e, id: string) => checkApp(String(id)));
+  ipcMain.handle("apps:signIn", async (_e, id: string) => {
+    const a = (await registry()).find((x) => x.id === id);
+    return signInApp(String(id), a?.name ?? String(id));
+  });
+  ipcMain.handle("apps:enable", async (_e, id: string, on: boolean) => view(await setAppEnabled(String(id), Boolean(on))));
 
   ipcMain.handle("brain:test", (_e, provider: ProviderId, candidateKey?: string) => {
     if (!["chatgpt", "groq", "mistral", "gemini", "ollama"].includes(provider)) throw new Error("Unknown AI service");
@@ -265,6 +293,8 @@ app.on("before-quit", (e) => {
   quitting = true;
   void (async () => {
     await hub.flush();
+    closeAllAppSessions();
+    stopMcpHost();
     await browsers.closeAll();
     app.quit();
   })();

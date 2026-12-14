@@ -6,9 +6,15 @@ import tailwindcss from "@tailwindcss/vite";
 export default defineConfig({
   main: {
     build: {
-      // keep node deps (playwright, imapflow, pdf-parse…) as real node_modules
+      // keep node deps (imapflow, pdf-parse…) as real node_modules
       externalizeDeps: true,
-      rollupOptions: { input: { index: resolve(__dirname, "src/main/index.ts") } },
+      rollupOptions: {
+        input: {
+          index: resolve(__dirname, "src/main/index.ts"),
+          // the stdio MCP server AI apps launch to reach Mugsy's tools
+          "mcp-bridge": resolve(__dirname, "src/main/mcp-bridge.ts"),
+        },
+      },
     },
   },
   preload: {

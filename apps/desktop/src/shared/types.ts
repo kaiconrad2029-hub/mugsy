@@ -35,7 +35,48 @@ export interface EmailSettings {
 }
 
 /** free AI services Mugsy can use; when one runs out it moves on to the next */
-export type ProviderId = "chatgpt" | "groq" | "mistral" | "gemini" | "ollama";
+export type BuiltinProviderId = "chatgpt" | "groq" | "mistral" | "gemini" | "ollama";
+/** a built-in service, `key:<id>` (any API key the user pasted) or `app:<id>` (an AI app on this computer) */
+export type ProviderId = BuiltinProviderId | `key:${string}` | `app:${string}`;
+
+/** an API key for any OpenAI-compatible service */
+export interface ApiKeyEntry {
+  id: string;
+  /** shown in the UI, e.g. "DeepSeek" */
+  label: string;
+  /** detected service id, or "custom" */
+  service: string;
+  baseURL: string;
+  /** "" = pick automatically */
+  model: string;
+}
+
+/** a service a pasted key might belong to */
+export interface KeyServiceGuess {
+  service: string;
+  label: string;
+  baseURL: string;
+}
+
+/** an AI app (coding agent) from the ACP registry */
+export interface AiAppInfo {
+  id: string;
+  name: string;
+  description: string;
+  version: string;
+  icon?: string;
+  website?: string;
+  /** how Mugsy runs it on this computer; null = no build for this computer */
+  via: "download" | "npx" | "uvx" | null;
+  /** downloaded already (download) or tool available (npx/uvx) */
+  installed: boolean;
+  /** what's missing before it can run, e.g. "Node.js" */
+  needs?: string;
+  enabled: boolean;
+  /** last known: ready / needs sign-in / broken */
+  status?: "ready" | "signin" | "error";
+  note?: string;
+}
 
 export interface ChatGptStatus {
   connected: boolean;
@@ -50,6 +91,8 @@ export interface Settings {
   model: string;
   /** which AI services to use, in order. The first one that has room left does the work. */
   providerOrder: ProviderId[];
+  /** API keys for any service (the keys themselves live in the vault) */
+  apiKeys: ApiKeyEntry[];
   /** Ollama: AI running on this computer (advanced) */
   useOllama: boolean;
   ollamaUrl: string;
@@ -80,7 +123,10 @@ export interface SettingsView extends Settings {
   /** at least one AI service is ready to use */
   hasBrain: boolean;
   /** which services have a saved key (never the key itself) */
-  providerKeys: Record<ProviderId, boolean>;
+  /** which entries of providerOrder are ready to use */
+  providerKeys: Record<string, boolean>;
+  /** display names for every entry of providerOrder */
+  providerNames: Record<string, string>;
   chatgpt: ChatGptStatus;
   hasEmailPassword: boolean;
   vault: VaultStatus;
@@ -114,7 +160,7 @@ export interface SavedSiteInput {
   password?: string;
 }
 
-export type SecretName = "groqKey" | "mistralKey" | "geminiKey" | "emailPassword" | "chatgptAuth";
+export type SecretName = "groqKey" | "mistralKey" | "geminiKey" | "emailPassword" | "chatgptAuth" | `apiKey:${string}`;
 
 export interface PlannedOp {
   id: string;
@@ -236,7 +282,8 @@ export type AppEvent =
   | { type: "file-change"; chatId: string; change: FileChange }
   | { type: "browser"; chatId: string; status: BrowserStatus }
   | { type: "activity"; entry: ActivityEntry }
-  | { type: "focus-browser"; chatId: string };
+  | { type: "focus-browser"; chatId: string }
+  | { type: "app-progress"; id: string; text: string };
 
 export interface Rect {
   x: number;

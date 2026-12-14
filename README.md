@@ -1,7 +1,7 @@
 # ☕ Mugsy
 
 **Mugsy is a free, open-source desktop AI automation helper with friendly coffee-mug helpers.**
-It tidies your folders, cleans up your inbox and browses the web for you. It runs on AI you connect yourself: your ChatGPT Plus/Pro plan (official *Sign in with ChatGPT*), free keys from Groq, Mistral or Google Gemini, or Ollama on your own computer.
+It tidies your folders, cleans up your inbox and browses the web for you. It runs on AI you connect yourself: your ChatGPT Plus/Pro plan (official *Sign in with ChatGPT*), **AI apps** like Claude, Google Antigravity, Codex, GitHub Copilot, Kiro, Kimi Code or Qwen Code (40+ from the official [ACP registry](https://github.com/agentclientprotocol/registry)), **any API key** from any OpenAI-compatible service, free keys from Groq, Mistral or Gemini, or Ollama on your own computer.
 
 | Part | Stack | Where |
 | --- | --- | --- |
@@ -51,6 +51,8 @@ mugsy/
 │     │  └─ services/
 │     │     ├─ vault.ts          # ⭐ Electron safeStorage credential manager
 │     │     ├─ chatgpt.ts        # Sign in with ChatGPT (OAuth + PKCE, loopback) + Responses API
+│     │     ├─ (agent/acp.ts, apps.ts, mcpHost.ts) AI apps over the Agent Client Protocol; Mugsy's tools offered to them as an MCP server
+│     │     ├─ (agent/keys.ts) paste-any-API-key detection
 │     │     ├─ chats.ts          # ⭐ chats per helper, saved in userData/chats/
 │     │     ├─ webview.ts        # ⭐ built-in browser: one tab per chat, shown in the Web panel
 │     │     ├─ email.ts          # imapflow + nodemailer + provider auto-detect
@@ -224,3 +226,15 @@ Every eye shape uses the same four-curve path, so the browser morphs smoothly fr
 ---
 
 MIT License · Made with ☕
+
+## AI apps (Agent Client Protocol)
+
+Settings → AI brain → **AI apps** lists the agents in the official ACP registry (fetched live, with a bundled snapshot in `apps/desktop/src/main/agent/acp-registry.json`; refresh it with `python scripts/snapshot_acp_registry.py <registry-clone>`).
+
+- Mugsy downloads an app's official build (checksum-verified) or runs it with `npx`/`uvx`, then talks to it over ACP (JSON-RPC on stdin/stdout).
+- The user signs in through the app's own sign-in (browser or terminal). Mugsy never reads or copies those credentials.
+- Mugsy's tools (browser tab, email, files, saved logins) are given to the app as an MCP server named `mugsy` (`src/main/mcp-bridge.ts` → token-protected localhost endpoint), with the same approvals as Mugsy's own loop.
+- The app's own risky actions (running commands, deleting) come back as permission requests and show up in Mugsy's approval dock.
+- If an app hits its usage limit or isn't signed in, the task moves to the next AI in the user's order.
+
+Developer testing: `MUGSY_ACP_TEST_REGISTRY=/path/registry.json` (agents may use `"distribution": {"local": {"command": "...", "args": []}}`).

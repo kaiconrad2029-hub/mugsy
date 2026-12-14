@@ -6,7 +6,9 @@ import type {
   EmailProviderInfo,
   EmailSettings,
   ProviderId,
+  AiAppInfo,
   BrainTestResult,
+  KeyServiceGuess,
   Rect,
   SavedSite,
   SavedSiteInput,
@@ -34,6 +36,22 @@ const api = {
     cancel: (): Promise<void> => ipcRenderer.invoke("chatgpt:cancel"),
     signOut: (): Promise<SettingsView> => ipcRenderer.invoke("chatgpt:signOut"),
     manageUsage: (): Promise<void> => ipcRenderer.invoke("chatgpt:manageUsage"),
+  },
+  keys: {
+    guess: (key: string): Promise<{ sure: KeyServiceGuess | null; options: KeyServiceGuess[] }> => ipcRenderer.invoke("keys:guess", key),
+    test: (key: string, baseURL: string, service?: string): Promise<BrainTestResult & { suggested?: string }> => ipcRenderer.invoke("keys:test", key, baseURL, service),
+    add: (input: { key: string; service: string; label: string; baseURL: string; model: string }): Promise<SettingsView> => ipcRenderer.invoke("keys:add", input),
+    update: (id: string, patch: { label?: string; model?: string }): Promise<SettingsView> => ipcRenderer.invoke("keys:update", id, patch),
+    remove: (id: string): Promise<SettingsView> => ipcRenderer.invoke("keys:remove", id),
+    models: (id: string): Promise<BrainTestResult & { suggested?: string }> => ipcRenderer.invoke("keys:models", id),
+  },
+  apps: {
+    list: (): Promise<AiAppInfo[]> => ipcRenderer.invoke("apps:list"),
+    install: (id: string): Promise<AiAppInfo[]> => ipcRenderer.invoke("apps:install", id),
+    uninstall: (id: string): Promise<AiAppInfo[]> => ipcRenderer.invoke("apps:uninstall", id),
+    check: (id: string): Promise<{ status: "ready" | "signin" | "error"; message: string }> => ipcRenderer.invoke("apps:check", id),
+    signIn: (id: string): Promise<{ ok: boolean; message: string }> => ipcRenderer.invoke("apps:signIn", id),
+    enable: (id: string, on: boolean): Promise<SettingsView> => ipcRenderer.invoke("apps:enable", id, on),
   },
   brain: {
     /** test a service with a new key (or the saved one) and list its models */

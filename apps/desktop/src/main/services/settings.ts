@@ -21,6 +21,7 @@ export const defaultSettings = (): Settings => ({
   ollamaModel: "",
   chatgptModel: "",
   chatgptWelcomed: false,
+  apiKeys: [],
   autonomousMode: true,
   confirmHighRisk: true,
   dryRun: false,
@@ -42,9 +43,12 @@ export const defaultSettings = (): Settings => ({
 });
 
 const ALL_PROVIDERS: ProviderId[] = ["chatgpt", "groq", "mistral", "gemini", "ollama"];
-/** every provider exactly once, keeping the user's order */
-function fixOrder(order: unknown): ProviderId[] {
-  const valid = (Array.isArray(order) ? order : []).filter((p): p is ProviderId => ALL_PROVIDERS.includes(p as ProviderId));
+/** every built-in provider exactly once, plus the user's own keys/apps, keeping the user's order */
+function fixOrder(order: unknown, keys: { id: string }[] = []): ProviderId[] {
+  const keyIds = new Set(keys.map((k) => `key:${k.id}`));
+  const valid = (Array.isArray(order) ? order : []).filter(
+    (p): p is ProviderId => typeof p === "string" && (ALL_PROVIDERS.includes(p as ProviderId) || keyIds.has(p) || /^app:[\w.-]+$/.test(p)),
+  );
   const missing = ALL_PROVIDERS.filter((p) => !valid.includes(p));
   // ChatGPT (newest) goes first when an older settings file doesn't know about it yet
   return missing.includes("chatgpt") ? [...new Set<ProviderId>(["chatgpt", ...valid, ...missing])] : [...new Set([...valid, ...missing])];
@@ -70,7 +74,8 @@ export function getSettings(): Settings {
         email: { ...defaults.email, ...(saved.email ?? {}) },
         helpers: saved.helpers?.length ? saved.helpers : defaults.helpers,
       };
-      cache.providerOrder = fixOrder(cache.providerOrder);
+      cache.apiKeys = cache.apiKeys ?? [];
+      cache.providerOrder = fixOrder(cache.providerOrder, cache.apiKeys);
     } else {
       cache = defaults;
     }
@@ -90,7 +95,9 @@ export async function updateSettings(patch: Partial<Settings>): Promise<Settings
   next.maxSteps = Math.min(60, Math.max(1, Math.round(next.maxSteps || 15)));
   next.maxParallel = Math.min(6, Math.max(1, Math.round(next.maxParallel || 3)));
   if (!next.helpers.length) next.helpers = defaultSettings().helpers;
-  next.providerOrder = fixOrder(next.providerOrder);
+  next.apiKeys = (next.apiKeys ?? []).filter((k) => k && k.id && k.baseURL);
+  next.providerOrder = fixOrder(next.providerOrder, next.apiKeys);
+  for (const k of next.apiKeys) if (!next.providerOrder.includes(`key:${k.id}`)) next.providerOrder.push(`key:${k.id}`);
   cache = next;
   const tmp = file() + ".tmp";
   await writeFile(tmp, JSON.stringify(next, null, 2), "utf8");

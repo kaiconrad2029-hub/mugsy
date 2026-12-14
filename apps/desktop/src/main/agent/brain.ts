@@ -20,17 +20,27 @@ import type {
 import type { BrainTestResult, ProviderId, SecretName, Settings } from "../../shared/types";
 import { ChatGptError, chatgptModels, chatgptStatus, respond as chatgptRespond } from "../services/chatgpt";
 import { getSettings } from "../services/settings";
+import { appName } from "./apps";
+import { pickModel } from "./keys";
 import { getSecret, hasSecret } from "../services/vault";
 
-type ApiProviderId = Exclude<ProviderId, "chatgpt">;
+type ApiProviderId = "groq" | "mistral" | "gemini" | "ollama";
 
-export const PROVIDER_NAMES: Record<ProviderId, string> = {
+const BUILTIN_NAMES: Record<string, string> = {
   chatgpt: "ChatGPT plan",
   groq: "Groq",
   mistral: "Mistral",
   gemini: "Google Gemini",
   ollama: "Ollama (this computer)",
 };
+
+/** display name for any provider id (built-in, pasted key or AI app) */
+export function nameOf(id: string, s: Settings = getSettings()): string {
+  if (BUILTIN_NAMES[id]) return BUILTIN_NAMES[id];
+  if (id.startsWith("key:")) return s.apiKeys.find((k) => `key:${k.id}` === id)?.label ?? "API key";
+  if (id.startsWith("app:")) return appName(id.slice(4));
+  return id;
+}
 
 interface ProviderDef {
   id: ApiProviderId;
@@ -113,23 +123,32 @@ export async function refreshChatgptReady() {
   return st;
 }
 
-export const providerReady = (id: ProviderId, s: Settings = getSettings()) =>
-  id === "chatgpt" ? chatgptReady : id === "ollama" ? s.useOllama : Boolean(hasSecret(PROVIDERS[id].secret!) || devKey(id));
+const keyEntry = (id: string, s: Settings) => (id.startsWith("key:") ? s.apiKeys.find((k) => `key:${k.id}` === id) : undefined);
 
-async function keyFor(id: ApiProviderId): Promise<string | null> {
+/** ready for the API loop (AI apps are handled separately, in apps.ts) */
+export const providerReady = (id: ProviderId, s: Settings = getSettings()): boolean => {
+  if (id.startsWith("app:")) return false;
+  if (id.startsWith("key:")) return Boolean(keyEntry(id, s) && hasSecret(id.replace(/^key:/, "apiKey:") as `apiKey:${string}`));
+  if (id === "chatgpt") return chatgptReady;
+  if (id === "ollama") return s.useOllama;
+  return Boolean(hasSecret(PROVIDERS[id as ApiProviderId].secret!) || devKey(id as ProviderId));
+};
+
+async function keyFor(id: string): Promise<string | null> {
+  if (id.startsWith("key:")) return getSecret(id.replace(/^key:/, "apiKey:") as `apiKey:${string}`);
   if (id === "ollama") return "ollama";
-  return (await getSecret(PROVIDERS[id].secret!)) ?? devKey(id);
+  return (await getSecret(PROVIDERS[id as ApiProviderId].secret!)) ?? devKey(id as ProviderId);
 }
 
-const clientOf = (id: ApiProviderId, key: string) =>
+const clientOf = (id: string, key: string) =>
   // no SDK retries: we handle rate limits and hiccups ourselves (switch, or wait briefly)
-  new OpenAI({ apiKey: key, baseURL: PROVIDERS[id].baseURL(), maxRetries: 0, timeout: 120_000 });
+  new OpenAI({ apiKey: key, baseURL: keyEntry(id, getSettings())?.baseURL ?? PROVIDERS[id as ApiProviderId].baseURL(), maxRetries: 0, timeout: 120_000 });
 
 /* ----------------------------- model lists ----------------------------- */
 
-const modelCache = new Map<ApiProviderId, { at: number; ids: string[] | null }>();
+const modelCache = new Map<string, { at: number; ids: string[] | null }>();
 
-async function availableModels(id: ApiProviderId, client: OpenAI): Promise<string[] | null> {
+async function availableModels(id: string, client: OpenAI): Promise<string[] | null> {
   const hit = modelCache.get(id);
   if (hit && Date.now() - hit.at < 6 * 3600_000) return hit.ids;
   let ids: string[] | null = null;
@@ -154,7 +173,8 @@ export async function testProvider(id: ProviderId, candidateKey?: string): Promi
       return { ok: false, message: explain(e, "ChatGPT") };
     }
   }
-  const def = PROVIDERS[id];
+  if (!(id in PROVIDERS)) return { ok: false, message: "Use the AI apps or API keys section to check this one." };
+  const def = PROVIDERS[id as ApiProviderId];
   const key = candidateKey?.trim() || (await keyFor(id));
   if (!key) return { ok: false, message: `Paste a ${def.name} API key first.` };
   try {
@@ -291,7 +311,12 @@ export async function think(
     const key = await keyFor(p);
     if (!key) continue;
     const client = clientOf(p, key);
-    const models = PROVIDERS[p].models(await availableModels(p, client), s);
+    const entry = keyEntry(p, s);
+    const models = entry
+      ? entry.model
+        ? [entry.model]
+        : [pickModel(entry.service, (await availableModels(p, client)) ?? [])].filter(Boolean)
+      : PROVIDERS[p as ApiProviderId].models(await availableModels(p, client), s);
     for (const m of models) slots.push({ p, m, client });
   }
   if (!slots.length) throw new NoBrainError("None of your AI services has a model available. Check Settings → AI brain.");
@@ -307,7 +332,7 @@ export async function think(
     });
     const pause = pick ? (coolingFor(pick.p, pick.m)?.until ?? 0) - Date.now() : 0;
     if (pick && pause > 0) {
-      hooks.onWait(`${PROVIDER_NAMES[pick.p]} asked for a short breather — continuing in ${Math.ceil(pause / 1000)}s`);
+      hooks.onWait(`${nameOf(pick.p, s)} asked for a short breather — continuing in ${Math.ceil(pause / 1000)}s`);
       await sleep(pause + 150, hooks.signal);
       continue;
     }
@@ -321,7 +346,7 @@ export async function think(
         await sleep(wait + 250, hooks.signal);
         continue;
       }
-      const others = (["groq", "mistral", "gemini"] as ProviderId[]).filter((p) => !providerReady(p, s)).map((p) => PROVIDER_NAMES[p]);
+      const others = (["groq", "mistral", "gemini"] as ProviderId[]).filter((p) => !providerReady(p, s)).map((p) => nameOf(p, s));
       throw new NoBrainError(
         `Your free AI allowance is used up for now — it comes back in ${humanTime(wait)}.` +
           (others.length ? ` Add another free AI (${others.join(" or ")}) in Settings → AI brain and Mugsy will switch to it automatically.` : ""),
@@ -331,7 +356,7 @@ export async function think(
     const id = slot(pick.p, pick.m);
     if (hooks.state.last && hooks.state.last !== id) {
       const why = coolingFor(...(hooks.state.last.split(/:(.*)/s).slice(0, 2) as [ProviderId, string]))?.why;
-      if (why) hooks.onSwitch(`${why} — switched to ${PROVIDER_NAMES[pick.p]}${pick.p === "chatgpt" ? "" : ` ${pick.m.replace(/^.*\//, "")}`}.`);
+      if (why) hooks.onSwitch(`${why} — switched to ${nameOf(pick.p, s)}${pick.p === "chatgpt" ? "" : ` ${pick.m.replace(/^.*\//, "")}`}.`);
     }
 
     if (pick.p === "chatgpt") {
@@ -363,7 +388,7 @@ export async function think(
       tool_choice: "auto",
       temperature: 0.3,
       max_tokens: req.maxTokens,
-      ...(dropped.has(id) ? {} : PROVIDERS[pick.p as ApiProviderId].extras(pick.m, s)),
+      ...(dropped.has(id) || keyEntry(pick.p, s) ? {} : PROVIDERS[pick.p as ApiProviderId].extras(pick.m, s)),
     };
 
     try {
@@ -374,11 +399,11 @@ export async function think(
       if (hooks.signal.aborted) throw e;
       if (!(e instanceof APIError)) {
         // network trouble: try the next service, come back to this one shortly
-        cool(id, 30_000, `Couldn't reach ${PROVIDER_NAMES[pick.p]}`);
+        cool(id, 30_000, `Couldn't reach ${nameOf(pick.p, s)}`);
         hooks.state.last = id;
         continue;
       }
-      const name = PROVIDER_NAMES[pick.p];
+      const name = nameOf(pick.p, s);
       const short = pick.m.replace(/^.*\//, "");
       const msg = String(e.message);
 

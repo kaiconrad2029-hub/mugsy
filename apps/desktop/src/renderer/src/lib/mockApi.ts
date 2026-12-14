@@ -4,7 +4,7 @@
  * plays a scripted task so every screen can be explored without a Groq key.
  */
 import type { MugsyApi } from "../../../preload";
-import type { AppEvent, ChatItem, ChatMeta, ChatSnapshot, EmailProviderInfo, RunState, SavedSite, SettingsView } from "@shared/types";
+import type { AiAppInfo, AppEvent, ChatItem, ChatMeta, ChatSnapshot, EmailProviderInfo, RunState, SavedSite, SettingsView } from "@shared/types";
 
 const IDLE: RunState = { phase: "idle", step: 0, maxSteps: 15 };
 
@@ -18,6 +18,8 @@ export function installMockApiIfNeeded() {
     chatgptModel: "",
     chatgptWelcomed: false,
     chatgpt: { connected: false, planUsage: false },
+    apiKeys: [],
+    providerNames: { chatgpt: "ChatGPT plan", groq: "Groq", mistral: "Mistral", gemini: "Google Gemini", ollama: "Ollama (this computer)" },
     useOllama: false,
     ollamaUrl: "http://localhost:11434/v1",
     ollamaModel: "",
@@ -166,6 +168,25 @@ export function installMockApiIfNeeded() {
     setRun(id, IDLE);
   };
 
+  let apps: AiAppInfo[] = [
+    { id: "antigravity-acp", name: "Google Antigravity", description: "Google's agent-first coding environment.", version: "1.0", via: "download", installed: false, enabled: false, note: "Google's own Antigravity agent. Sign in with your Google account." },
+    { id: "claude-acp", name: "Claude Agent", description: "ACP wrapper for Anthropic's Claude", version: "0.31", via: "npx", installed: true, enabled: false, note: "Anthropic counts Claude used from other apps separately from your Claude plan." },
+    { id: "codex-acp", name: "Codex CLI", description: "ACP adapter for OpenAI's coding assistant", version: "0.12", via: "download", installed: false, enabled: false, note: "Sign in with your ChatGPT account (Plus/Pro) or an OpenAI API key." },
+    { id: "github-copilot-cli", name: "GitHub Copilot", description: "GitHub's AI pair programmer", version: "1.0", via: "npx", installed: true, enabled: false, note: "Sign in with GitHub — Copilot Free works." },
+    { id: "kimi-code", name: "Kimi Code", description: "Kimi's coding agent.", version: "1.0", via: "npx", installed: true, enabled: false, note: "Sign in with your Kimi account." },
+    { id: "qwen-code", name: "Qwen Code", description: "Alibaba's Qwen coding assistant", version: "0.14", via: "npx", installed: true, enabled: false },
+    { id: "opencode", name: "OpenCode", description: "The open source coding agent", version: "1.1", via: "download", installed: false, enabled: false },
+    { id: "goose", name: "goose", description: "A local, extensible, open source AI agent", version: "1.2", via: "uvx", installed: false, enabled: false, needs: "uv (Python)" },
+  ];
+  const syncOrder = () => {
+    const keys = Object.fromEntries(settings.providerOrder.map((p) => [p, p.startsWith("app:") || Boolean(settings.providerKeys[p])]));
+    const names = { ...settings.providerNames };
+    for (const a of apps) names[`app:${a.id}`] = a.name;
+    for (const k of settings.apiKeys) names[`key:${k.id}`] = k.label;
+    settings = { ...settings, providerKeys: { ...settings.providerKeys, ...keys }, providerNames: names, hasBrain: Object.values(keys).some(Boolean) };
+    return settings;
+  };
+
   const PROVIDERS: Record<string, EmailProviderInfo> = {
     gmail: {
       id: "gmail",
@@ -220,6 +241,68 @@ export function installMockApiIfNeeded() {
       cancel: async () => {},
       signOut: async () => (settings = { ...settings, chatgpt: { connected: false, planUsage: false }, providerKeys: { ...settings.providerKeys, chatgpt: false } }),
       manageUsage: async () => void window.open("https://chatgpt.com/settings/usage", "_blank"),
+    },
+    keys: {
+      guess: async (key) =>
+        key.startsWith("sk-ant-")
+          ? { sure: { service: "anthropic", label: "Anthropic (Claude)", baseURL: "https://api.anthropic.com/v1/" }, options: [] }
+          : {
+              sure: null,
+              options: [
+                { service: "openai", label: "OpenAI", baseURL: "https://api.openai.com/v1" },
+                { service: "deepseek", label: "DeepSeek", baseURL: "https://api.deepseek.com/v1" },
+                { service: "moonshot", label: "Moonshot (Kimi)", baseURL: "https://api.moonshot.ai/v1" },
+                { service: "dashscope", label: "Alibaba (Qwen)", baseURL: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1" },
+              ],
+            },
+      test: async (_k, _u, service) => {
+        await wait(600);
+        const models = service === "anthropic" ? ["claude-haiku-4-5", "claude-sonnet-4-5"] : ["deepseek-chat", "deepseek-reasoner"];
+        return { ok: true, message: `Key works — ${models.length} models available.`, models, suggested: models[0] };
+      },
+      add: async (input) => {
+        const id = uid();
+        settings = { ...settings, apiKeys: [...settings.apiKeys, { id, label: input.label, service: input.service, baseURL: input.baseURL, model: input.model }], providerOrder: [...settings.providerOrder, `key:${id}`] };
+        settings.providerKeys = { ...settings.providerKeys, [`key:${id}`]: true };
+        return syncOrder();
+      },
+      update: async (id, patch) => {
+        settings = { ...settings, apiKeys: settings.apiKeys.map((k) => (k.id === id ? { ...k, ...patch } : k)) };
+        return syncOrder();
+      },
+      remove: async (id) => {
+        settings = { ...settings, apiKeys: settings.apiKeys.filter((k) => k.id !== id), providerOrder: settings.providerOrder.filter((p) => p !== `key:${id}`) };
+        return syncOrder();
+      },
+      models: async () => ({ ok: true, message: "", models: ["deepseek-chat", "deepseek-reasoner"] }),
+    },
+    apps: {
+      list: async () => apps.map((a) => ({ ...a, enabled: settings.providerOrder.includes(`app:${a.id}`) })),
+      install: async (id) => {
+        for (const t of ["Downloading…", "Unpacking…"]) {
+          emit({ type: "app-progress", id, text: t });
+          await wait(500);
+        }
+        apps = apps.map((a) => (a.id === id ? { ...a, installed: true } : a));
+        return apps;
+      },
+      uninstall: async (id) => (apps = apps.map((a) => (a.id === id ? { ...a, installed: false } : a))),
+      check: async (id) => {
+        await wait(700);
+        const a = apps.find((x) => x.id === id);
+        return a?.status === "ready" ? { status: "ready", message: "Ready to work." } : (apps = apps.map((x) => (x.id === id ? { ...x, status: "signin" } : x)), { status: "signin", message: "Signed out — click Sign in." });
+      },
+      signIn: async (id) => {
+        await wait(1200);
+        apps = apps.map((x) => (x.id === id ? { ...x, status: "ready" } : x));
+        return { ok: true, message: "Signed in." };
+      },
+      enable: async (id, on) => {
+        const key = `app:${id}` as const;
+        const order = settings.providerOrder.filter((p) => p !== key);
+        settings = { ...settings, providerOrder: on ? [key, ...order] : order };
+        return syncOrder();
+      },
     },
     brain: {
       test: async (id) =>

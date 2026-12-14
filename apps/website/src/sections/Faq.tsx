@@ -4,7 +4,7 @@ import { REPO_URL, VERSION } from "../config";
 const QA = [
   {
     q: "Is Mugsy really free?",
-    a: "Yes. The app is MIT-licensed open source. It can use your ChatGPT Plus or Pro plan (Continue with ChatGPT), free AI plans from Groq, Mistral or Google Gemini, or Ollama on your own computer. Connect more than one and Mugsy switches automatically when one runs out for the day. It never charges anything.",
+    a: "Yes. The app is MIT-licensed open source. It can use your ChatGPT Plus or Pro plan, AI apps you already have an account for (Claude, Google Antigravity, GitHub Copilot, Kimi, Qwen and 40+ more), any API key, free AI plans from Groq, Mistral or Gemini, or Ollama on your own computer. Connect more than one and Mugsy switches automatically when one runs out for the day. It never charges anything.",
   },
   {
     q: "Where does my data go?",

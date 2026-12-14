@@ -1,0 +1,276 @@
+/**
+ * A small Agent Client Protocol (ACP v1) client: starts an AI app, hands it a task,
+ * streams its progress into the chat, and answers its permission questions.
+ * Spec: agentclientprotocol.com/protocol/v1
+ */
+import { spawn, type ChildProcess } from "node:child_process";
+import { app } from "electron";
+import { launchSpec, openTerminal, setAppStatus, type LaunchSpec } from "./apps";
+
+type Json = Record<string, unknown>;
+
+export class AcpError extends Error {
+  constructor(
+    public kind: "auth" | "limit" | "crash" | "missing" | "other",
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+interface RpcError {
+  code: number;
+  message: string;
+  data?: unknown;
+}
+
+/** One running AI app, speaking JSON-RPC over its stdin/stdout. */
+export class AcpClient {
+  private proc: ChildProcess;
+  private buf = "";
+  private nextId = 1;
+  private pending = new Map<number, { resolve: (v: Json) => void; reject: (e: Error) => void }>();
+  private stderrTail = "";
+  exited = false;
+  authMethods: Json[] = [];
+  agentName = "";
+  onNotification: (method: string, params: Json) => void = () => {};
+  onRequest: (method: string, params: Json) => Promise<Json> = async (m) => {
+    throw Object.assign(new Error(`Method not found: ${m}`), { code: -32601 });
+  };
+
+  constructor(spec: LaunchSpec, cwd: string) {
+    this.proc = spawn(spec.command, spec.args, {
+      cwd,
+      env: { ...process.env, ...spec.env },
+      shell: spec.shell,
+      stdio: ["pipe", "pipe", "pipe"],
+      windowsHide: true,
+    });
+    this.proc.stdout!.setEncoding("utf8");
+    this.proc.stdout!.on("data", (chunk: string) => this.read(chunk));
+    this.proc.stderr!.setEncoding("utf8");
+    this.proc.stderr!.on("data", (chunk: string) => (this.stderrTail = (this.stderrTail + chunk).slice(-4000)));
+    const die = (why: string) => {
+      if (this.exited) return;
+      this.exited = true;
+      const tail = this.stderrTail.trim().split("\n").slice(-3).join(" ").slice(0, 300);
+      for (const p of this.pending.values()) p.reject(new AcpError("crash", `${why}${tail ? `: ${tail}` : ""}`));
+      this.pending.clear();
+    };
+    this.proc.on("error", (e) => die(`Couldn't start the app (${e.message})`));
+    this.proc.on("exit", (code) => die(`The app closed unexpectedly (exit ${code ?? "?"})`));
+  }
+
+  private read(chunk: string) {
+    this.buf += chunk;
+    let i: number;
+    while ((i = this.buf.indexOf("\n")) >= 0) {
+      const line = this.buf.slice(0, i).trim();
+      this.buf = this.buf.slice(i + 1);
+      if (!line.startsWith("{")) continue; // some apps print banners
+      let msg: { id?: number | string; method?: string; params?: Json; result?: Json; error?: RpcError };
+      try {
+        msg = JSON.parse(line);
+      } catch {
+        continue;
+      }
+      if (msg.method && msg.id !== undefined) void this.answer(msg.id, msg.method, msg.params ?? {});
+      else if (msg.method) this.onNotification(msg.method, msg.params ?? {});
+      else if (typeof msg.id === "number" && this.pending.has(msg.id)) {
+        const p = this.pending.get(msg.id)!;
+        this.pending.delete(msg.id);
+        if (msg.error) p.reject(Object.assign(new Error(msg.error.message || "Error"), { code: msg.error.code, data: msg.error.data }));
+        else p.resolve(msg.result ?? {});
+      }
+    }
+  }
+
+  private async answer(id: number | string, method: string, params: Json) {
+    try {
+      const result = await this.onRequest(method, params);
+      this.write({ jsonrpc: "2.0", id, result });
+    } catch (e) {
+      this.write({ jsonrpc: "2.0", id, error: { code: (e as { code?: number }).code ?? -32603, message: (e as Error).message } });
+    }
+  }
+
+  private write(msg: unknown) {
+    if (!this.exited) this.proc.stdin!.write(JSON.stringify(msg) + "\n");
+  }
+
+  request(method: string, params: Json, timeoutMs = 0): Promise<Json> {
+    if (this.exited) return Promise.reject(new AcpError("crash", "The app isn't running."));
+    const id = this.nextId++;
+    return new Promise((resolve, reject) => {
+      const t = timeoutMs ? setTimeout(() => (this.pending.delete(id), reject(new AcpError("other", `${method} took too long.`))), timeoutMs) : null;
+      this.pending.set(id, {
+        resolve: (v) => (t && clearTimeout(t), resolve(v)),
+        reject: (e) => (t && clearTimeout(t), reject(e)),
+      });
+      this.write({ jsonrpc: "2.0", id, method, params });
+    });
+  }
+
+  notify(method: string, params: Json) {
+    this.write({ jsonrpc: "2.0", method, params });
+  }
+
+  async initialize() {
+    const r = await this.request(
+      "initialize",
+      {
+        protocolVersion: 1,
+        clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false, auth: { terminal: true } },
+        clientInfo: { name: "mugsy", title: "Mugsy", version: app.getVersion() },
+      },
+      120_000, // npx may download the app the first time
+    );
+    this.authMethods = (r.authMethods as Json[]) ?? [];
+    this.agentName = String((r.agentInfo as Json | undefined)?.title ?? (r.agentInfo as Json | undefined)?.name ?? "");
+    return r;
+  }
+
+  close() {
+    if (this.exited) return;
+    this.exited = true;
+    try {
+      this.proc.stdin?.end();
+      this.proc.kill();
+    } catch {
+      /* already gone */
+    }
+  }
+}
+
+/* ------------------------------ helpers -------------------------------- */
+
+const LIMIT_RE = /rate.?limit|usage limit|quota|too many requests|\b429\b|credits? (exhausted|ran out)|limit (reached|exceeded)|out of (credits|usage)/i;
+const AUTH_RE = /auth|sign.?in|log.?in|unauthori[sz]ed|\b401\b|credentials|api key/i;
+
+export function classify(e: unknown): AcpError {
+  if (e instanceof AcpError) return e;
+  const code = (e as { code?: number }).code;
+  const msg = (e as Error)?.message ?? String(e);
+  if (code === -32000 || (code === undefined && AUTH_RE.test(msg) && !LIMIT_RE.test(msg))) return new AcpError("auth", "needs you to sign in first");
+  if (LIMIT_RE.test(msg)) return new AcpError("limit", "reached its usage limit");
+  return new AcpError("other", msg.slice(0, 300));
+}
+
+/** Pick the sign-in method that opens the browser (not "paste an API key"). */
+function bestAuth(methods: Json[]) {
+  const agent = methods.filter((m) => !m.type || m.type === "agent");
+  const nice = (m: Json) => /login|sign|account|oauth|browser|google|github|chatgpt|subscription/i.test(`${m.id} ${m.name}`);
+  const keyish = (m: Json) => /api.?key|env|token/i.test(`${m.id} ${m.name}`);
+  return {
+    agent: agent.find((m) => nice(m) && !keyish(m)) ?? agent.find((m) => !keyish(m)),
+    terminal: methods.find((m) => m.type === "terminal"),
+  };
+}
+
+/* --------------------------- check & sign in --------------------------- */
+
+const cwdDefault = () => app.getPath("home");
+
+/** Starts the app and asks for a session: tells whether it's ready, needs sign-in, or is broken. */
+export async function checkApp(appId: string): Promise<{ status: "ready" | "signin" | "error"; message: string }> {
+  let c: AcpClient | null = null;
+  try {
+    c = new AcpClient(await launchSpec(appId), cwdDefault());
+    await c.initialize();
+    await c.request("session/new", { cwd: cwdDefault(), mcpServers: [] }, 90_000);
+    setAppStatus(appId, "ready");
+    return { status: "ready", message: "Ready to work." };
+  } catch (e) {
+    const err = classify(e);
+    if (err.kind === "auth") {
+      setAppStatus(appId, "signin");
+      return { status: "signin", message: "Signed out — click Sign in." };
+    }
+    setAppStatus(appId, "error");
+    return { status: "error", message: err.message };
+  } finally {
+    c?.close();
+  }
+}
+
+/** Runs the app's own sign-in: in the browser (agent auth) or a terminal window (terminal auth). */
+export async function signInApp(appId: string, title: string): Promise<{ ok: boolean; message: string }> {
+  const c = new AcpClient(await launchSpec(appId), cwdDefault());
+  try {
+    await c.initialize();
+    const { agent, terminal } = bestAuth(c.authMethods);
+    if (agent) {
+      await c.request("authenticate", { methodId: agent.id }, 10 * 60_000);
+      setAppStatus(appId, "ready");
+      return { ok: true, message: "Signed in." };
+    }
+    if (terminal) {
+      openTerminal(await launchSpec(appId, { args: terminal.args as string[] | undefined, env: terminal.env as Record<string, string> | undefined }), `Sign in to ${title}`);
+      return { ok: false, message: "Finish signing in in the terminal window that opened, then click Check." };
+    }
+    if (!c.authMethods.length) return { ok: true, message: "This app didn't ask for a sign-in." };
+    return { ok: false, message: "This app signs in with an API key. Set it up in the app itself first (see its website)." };
+  } catch (e) {
+    return { ok: false, message: classify(e).message };
+  } finally {
+    c.close();
+  }
+}
+
+/* ------------------------------ sessions ------------------------------- */
+
+interface LiveSession {
+  appId: string;
+  client: AcpClient;
+  sessionId: string;
+  timer: NodeJS.Timeout;
+}
+
+const live = new Map<string, LiveSession>();
+const IDLE_MS = 15 * 60_000;
+
+export function closeAppSession(chatId: string) {
+  const l = live.get(chatId);
+  if (!l) return;
+  clearTimeout(l.timer);
+  l.client.close();
+  live.delete(chatId);
+}
+
+export function closeAllAppSessions() {
+  for (const id of [...live.keys()]) closeAppSession(id);
+}
+
+/** Reuse the chat's running app session, or start one. `fresh` = the app hasn't seen this conversation yet. */
+export async function sessionFor(
+  chatId: string,
+  appId: string,
+  cwd: string,
+  mcpServer: Json,
+  wire: (c: AcpClient) => void,
+): Promise<{ s: LiveSession; fresh: boolean }> {
+  const existing = live.get(chatId);
+  if (existing && existing.appId === appId && !existing.client.exited) {
+    clearTimeout(existing.timer);
+    existing.timer = setTimeout(() => closeAppSession(chatId), IDLE_MS);
+    wire(existing.client);
+    return { s: existing, fresh: false };
+  }
+  closeAppSession(chatId);
+  const client = new AcpClient(await launchSpec(appId), cwd);
+  wire(client);
+  try {
+    await client.initialize();
+    const r = await client.request("session/new", { cwd, mcpServers: [mcpServer] }, 120_000);
+    const s: LiveSession = { appId, client, sessionId: String(r.sessionId), timer: setTimeout(() => closeAppSession(chatId), IDLE_MS) };
+    live.set(chatId, s);
+    setAppStatus(appId, "ready");
+    return { s, fresh: true };
+  } catch (e) {
+    client.close();
+    const err = classify(e);
+    if (err.kind === "auth") setAppStatus(appId, "signin");
+    throw err;
+  }
+}

@@ -255,14 +255,14 @@ function ChatView({ chat }: { chat: ChatSnapshot }) {
   }
 }
 
-const BRAIN_NAMES = { chatgpt: "ChatGPT plan", groq: "Groq", mistral: "Mistral", gemini: "Gemini", ollama: "Ollama" } as const;
 function usingChatGpt(s: ReturnType<typeof useStore.getState>["settings"]) {
   return s?.providerOrder.find((p) => s.providerKeys[p]) === "chatgpt";
 }
 
 function brainLine(s: ReturnType<typeof useStore.getState>["settings"]) {
   const on = s?.providerOrder.filter((p) => s.providerKeys[p]) ?? [];
-  return on.length ? `AI: ${on.map((p) => BRAIN_NAMES[p]).join(" → ")}` : "No AI connected";
+  const names = on.map((p) => s?.providerNames[p] ?? p);
+  return on.length ? `AI: ${names.slice(0, 3).join(" → ")}${names.length > 3 ? ` +${names.length - 3}` : ""}` : "No AI connected";
 }
 
 const IDLE = { phase: "idle", step: 0, maxSteps: 0 } as const;
