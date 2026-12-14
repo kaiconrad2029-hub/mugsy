@@ -1,0 +1,11 @@
+# Static Web Server settings for the Mugsy website on Wasmer Edge
+# (based on Wasmer's official static-website template)
+[general]
+host = "::"
+port = 8080
+root = "/public"
+log-level = "error"
+cache-control-headers = true
+compression = true
+page404 = "./index.html"
+directory-listing = false
