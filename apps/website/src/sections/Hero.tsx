@@ -4,18 +4,23 @@ import { DownloadButtons } from "../components/DownloadButtons";
 
 export function Hero() {
   const [hover, setHover] = useState<string | null>(null);
-  const [mood, setMood] = useState<MugState>("idle");
-  const [auto, setAuto] = useState(true);
-  const state = (id: string): MugState => (hover === id ? "happy" : mood);
+  // every mug has its own mood; they start out different and change one at a time
+  const [moods, setMoods] = useState<MugState[]>(() => MUG_VARIANTS.map((_, i) => MUG_STATES[(i * 2) % MUG_STATES.length].id));
+  const state = (id: string, i: number): MugState => (hover === id ? "happy" : moods[i]);
 
-  // gently cycle through moods until the visitor picks one
   useEffect(() => {
-    if (!auto) return;
+    let turn = 0;
     const t = setInterval(() => {
-      setMood((m) => MUG_STATES[(MUG_STATES.findIndex((s) => s.id === m) + 1) % MUG_STATES.length].id);
-    }, 2600);
+      const i = [0, 3, 1, 5, 2, 4][turn++ % 6] % MUG_VARIANTS.length;
+      setMoods((all) => {
+        const others = MUG_STATES.filter((s) => s.id !== all[i]);
+        const next = [...all];
+        next[i] = others[Math.floor(Math.random() * others.length)].id;
+        return next;
+      });
+    }, 1100);
     return () => clearInterval(t);
-  }, [auto]);
+  }, []);
 
   return (
     <section id="top" className="bean-pattern relative overflow-hidden border-b-2 border-line">
@@ -51,7 +56,7 @@ export function Hero() {
                 aria-label={`${m.name}: ${m.tagline}`}
               >
                 <span className="transition-transform duration-300 group-hover:-translate-y-3">
-                  <MugHelperAvatar variant={m.id} state={state(m.id)} size={128} className="h-auto w-[72px] sm:w-[100px] md:w-[128px]" />
+                  <MugHelperAvatar variant={m.id} state={state(m.id, i)} size={128} className="h-auto w-[72px] sm:w-[100px] md:w-[128px]" />
                 </span>
               </button>
             ))}
@@ -63,24 +68,6 @@ export function Hero() {
                 <p className={`text-xs font-extrabold md:text-sm ${hover === m.id ? "text-accent" : ""}`}>{m.name}</p>
                 <p className="hidden text-xs text-ink-soft md:block">{m.tagline}</p>
               </div>
-            ))}
-          </div>
-
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-2">
-            <span className="w-full text-center text-sm font-extrabold text-ink-soft">Their eyes react to what they&apos;re doing — try a mood:</span>
-            {MUG_STATES.map((s) => (
-              <button
-                key={s.id}
-                onClick={() => {
-                  setAuto(false);
-                  setMood(s.id);
-                }}
-                className={`rounded-full border-2 px-3 py-1 text-sm font-bold transition ${
-                  mood === s.id ? "border-outline bg-accent text-on-accent shadow-pop-sm" : "border-line bg-card text-ink-soft hover:border-accent hover:text-ink"
-                }`}
-              >
-                {s.label}
-              </button>
             ))}
           </div>
         </div>

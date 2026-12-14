@@ -93,8 +93,9 @@
   --color-terracotta-600: #c25a1b;
   --color-glow: #ff9a4d;
 
-  --font-sans: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", "Nunito Variable", "Nunito", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Nunito Variable", "Nunito", "Plus Jakarta Sans Variable", ui-rounded, system-ui, sans-serif;
+  /* one rounded, friendly typeface for everything (headings use heavier weights) */
+  --font-sans: "Nunito Variable", "Nunito", ui-rounded, system-ui, sans-serif;
+  --font-display: "Nunito Variable", "Nunito", ui-rounded, system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
   --radius-4xl: 2rem;
@@ -124,7 +125,7 @@
 @layer base {
   html,
   body {
-    @apply bg-canvas text-ink font-sans antialiased;
+    @apply bg-canvas text-ink font-sans font-medium antialiased;
   }
   h1, h2, h3, h4 {
     @apply font-display tracking-tight;

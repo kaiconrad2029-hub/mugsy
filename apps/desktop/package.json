@@ -37,7 +37,6 @@
   "devDependencies": {
     "@fontsource-variable/jetbrains-mono": "^5.3.1",
     "@fontsource-variable/nunito": "^5.3.1",
-    "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
     "@mugsy/brand": "*",
     "@tailwindcss/vite": "^4.3.5",
     "@types/mailparser": "^3.10.0",

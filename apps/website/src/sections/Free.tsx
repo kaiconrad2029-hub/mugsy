@@ -38,7 +38,6 @@ export function Free() {
             </a>
           </div>
           <div className="relative grid place-items-center">
-            <div className="absolute h-64 w-64 rounded-full bg-accent/25 blur-3xl" />
             <div className="relative grid grid-cols-2 gap-4">
               <MugHelperAvatar variant="terracotta" size={180} state="working" className="animate-float" />
               <MugHelperAvatar variant="latte-diner" size={180} className="mt-12 animate-float [animation-delay:1.2s]" />
