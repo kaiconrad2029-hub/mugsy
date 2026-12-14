@@ -93,8 +93,9 @@
   --color-terracotta-600: #c25a1b;
   --color-glow: #ff9a4d;
 
-  /* one rounded, friendly typeface for everything (headings use heavier weights) */
-  --font-sans: "Nunito Variable", "Nunito", ui-rounded, system-ui, sans-serif;
+  /* two rounded fonts: Nunito for headings, buttons and bold labels; the plainer
+     Quicksand for descriptive text (answers, hints, subtitles) */
+  --font-sans: "Quicksand Variable", "Quicksand", "Nunito Variable", ui-rounded, system-ui, sans-serif;
   --font-display: "Nunito Variable", "Nunito", ui-rounded, system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
@@ -129,6 +130,10 @@
   }
   h1, h2, h3, h4 {
     @apply font-display tracking-tight;
+  }
+  /* bold text (labels, questions, buttons) keeps the main font; regular text is Quicksand */
+  :where(.font-semibold, .font-bold, .font-extrabold, .font-black, b, strong, button, input, select, textarea) {
+    font-family: var(--font-display);
   }
   code, kbd, pre, .font-path {
     @apply font-mono;
