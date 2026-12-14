@@ -57,7 +57,9 @@ jobs:
   release:
     # one job publishes everything, so the three builds never race each other
     needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
+    # publish whatever finished, so a slow or missing Mac runner never holds up Windows/Linux;
+    # re-running a failed build later uploads its files to the same release
+    if: ${{ always() && startsWith(github.ref, 'refs/tags/v') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
