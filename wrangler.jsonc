@@ -1,0 +1,10 @@
+// Cloudflare (Workers static assets) — serves the Mugsy website from the monorepo.
+// In the Cloudflare dashboard: Build command `npm run build:website`, Deploy command `npx wrangler deploy`, Root directory `/`.
+{
+  "name": "mugsy",
+  "compatibility_date": "2026-12-14",
+  "assets": {
+    "directory": "./apps/website/dist",
+    "not_found_handling": "404-page"
+  }
+}
