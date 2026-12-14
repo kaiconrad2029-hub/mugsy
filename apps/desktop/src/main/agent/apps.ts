@@ -10,11 +10,12 @@
  * sign-in tokens. The user signs in through the app itself.
  */
 import { spawn, spawnSync } from "node:child_process";
+import { createRequire } from "node:module";
 import { createHash } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { chmod, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { basename, delimiter, join } from "node:path";
+import { basename, delimiter, dirname, join, sep } from "node:path";
 import { app } from "electron";
 import type { AiAppInfo, Settings } from "../../shared/types";
 import { getSettings, updateSettings } from "../services/settings";
@@ -110,6 +111,131 @@ export function findCommand(name: string): string | null {
   return null;
 }
 
+/* ------------------------ Mugsy's own Node.js ---------------------------
+ * Many AI apps are published as npm packages. Instead of asking people to install
+ * Node.js (often impossible on school or work computers), Mugsy uses the Node.js
+ * that is already built into it (Electron, run with ELECTRON_RUN_AS_NODE=1) and a
+ * bundled copy of npm, installing each app into Mugsy's own folder. No admin rights.
+ */
+
+const unpacked = (p: string) => {
+  const u = p.replace(`app.asar${sep}`, `app.asar.unpacked${sep}`);
+  return existsSync(u) ? u : p;
+};
+
+let npmDir: string | null = null;
+
+/** Where npm lives: unpacked from resources/npm.tgz the first time (packaged app), or node_modules (development). */
+async function npmPaths() {
+  if (!npmDir) {
+    const archive = join(process.resourcesPath ?? "", "npm.tgz");
+    if (app.isPackaged && existsSync(archive)) {
+      const dest = join(agentsDir(), ".npm-runtime", app.getVersion());
+      const dir = join(dest, "npm");
+      if (!existsSync(join(dir, "bin", "npm-cli.js"))) {
+        await rm(dest, { recursive: true, force: true });
+        await mkdir(dest, { recursive: true });
+        const r = spawnSync(systemTar(), ["-xzf", archive, "-C", dest], { encoding: "utf8", windowsHide: true });
+        if (r.status !== 0) throw new Error(`Couldn't prepare Mugsy's app installer: ${(r.stderr || r.error?.message || "").slice(0, 200)}`);
+      }
+      npmDir = dir;
+    } else {
+      npmDir = unpacked(dirname(createRequire(__filename).resolve("npm/package.json")));
+    }
+  }
+  return { npm: join(npmDir, "bin", "npm-cli.js"), npx: join(npmDir, "bin", "npx-cli.js") };
+}
+
+/** Windows' own tar.exe (bsdtar) — not a Git-for-Windows tar that misreads "C:\" paths */
+function systemTar() {
+  if (process.platform === "win32") {
+    const t = join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe");
+    if (existsSync(t)) return t;
+  }
+  return "tar";
+}
+
+const shimDir = () => join(agentsDir(), ".bin");
+
+/** `node`, `npm` and `npx` commands that point at Mugsy's built-in Node, for apps that start helpers themselves */
+async function ensureShims() {
+  const dir = shimDir();
+  await mkdir(dir, { recursive: true });
+  const exe = process.execPath;
+  const { npm, npx } = await npmPaths();
+  if (process.platform === "win32") {
+    const cmd = (script?: string) => `@echo off\r\nset ELECTRON_RUN_AS_NODE=1\r\n"${exe}"${script ? ` "${script}"` : ""} %*\r\n`;
+    await writeFile(join(dir, "node.cmd"), cmd());
+    await writeFile(join(dir, "npm.cmd"), cmd(npm));
+    await writeFile(join(dir, "npx.cmd"), cmd(npx));
+  } else {
+    const sh = (script?: string) => `#!/bin/sh\nELECTRON_RUN_AS_NODE=1 exec "${exe}"${script ? ` "${script}"` : ""} "$@"\n`;
+    for (const [name, script] of [["node", undefined], ["npm", npm], ["npx", npx]] as const) {
+      await writeFile(join(dir, name), sh(script));
+      await chmod(join(dir, name), 0o755);
+    }
+  }
+}
+
+function nodeEnv(): Record<string, string> {
+  return {
+    ELECTRON_RUN_AS_NODE: "1",
+    PATH: shimDir() + delimiter + userPath(),
+    npm_config_cache: join(agentsDir(), ".npm-cache"),
+    npm_config_update_notifier: "false",
+    npm_config_fund: "false",
+    npm_config_audit: "false",
+  };
+}
+
+/** "@scope/name@1.2.3" → "@scope/name" */
+const pkgName = (spec: string) => (spec.startsWith("@") ? "@" + spec.slice(1).split("@")[0] : spec.split("@")[0]);
+
+/** The program an installed npm app starts with (its package.json "bin"). */
+function npmBin(dir: string, spec: string, id: string): string | null {
+  const name = pkgName(spec);
+  const pj = join(dir, "node_modules", ...name.split("/"), "package.json");
+  if (!existsSync(pj)) return null;
+  try {
+    const pkg = JSON.parse(readFileSync(pj, "utf8")) as { bin?: string | Record<string, string> };
+    const short = name.split("/").pop()!;
+    const rel =
+      typeof pkg.bin === "string" ? pkg.bin : pkg.bin ? (pkg.bin[short] ?? pkg.bin[id] ?? Object.values(pkg.bin)[0]) : null;
+    if (!rel) return null;
+    const bin = join(dirname(pj), rel);
+    return existsSync(bin) ? bin : null;
+  } catch {
+    return null;
+  }
+}
+
+async function installNpm(a: RegistryAgent, t: PkgTarget, onProgress: (text: string) => void) {
+  const dir = installDir(a);
+  if (npmBin(dir, t.package, a.id)) return;
+  await ensureShims();
+  await mkdir(dir, { recursive: true });
+  await writeFile(join(dir, "package.json"), JSON.stringify({ name: "mugsy-ai-app", private: true }));
+  onProgress(`Downloading ${a.name} (first time only)…`);
+  const { npm } = await npmPaths();
+  await new Promise<void>((resolve, reject) => {
+    const p = spawn(process.execPath, [npm, "install", t.package, "--omit=dev", "--no-audit", "--no-fund", "--loglevel=error"], {
+      cwd: dir,
+      env: { ...process.env, ...nodeEnv() },
+      windowsHide: true,
+    });
+    let err = "";
+    p.stderr.on("data", (d) => (err = (err + d).slice(-2000)));
+    const timer = setTimeout(() => p.kill(), 10 * 60_000);
+    p.on("error", (e) => (clearTimeout(timer), reject(e)));
+    p.on("exit", (code) => {
+      clearTimeout(timer);
+      if (code === 0) resolve();
+      else reject(new Error(`Couldn't download ${a.name}${/ENOTFOUND|ECONN|ETIMEDOUT|network/i.test(err) ? " — check your internet connection" : ""}. ${err.trim().split("\n").slice(-2).join(" ").slice(0, 200)}`));
+    });
+  });
+  if (!npmBin(dir, t.package, a.id)) throw new Error(`${a.name} downloaded, but its program couldn't be found.`);
+}
+
 /* ------------------------------- registry -------------------------------- */
 
 let live: { at: number; agents: RegistryAgent[] } | null = null;
@@ -171,13 +297,18 @@ export const setAppStatus = (id: string, st: AiAppInfo["status"]) => statusCache
 
 export async function listApps(s: Settings = getSettings()): Promise<AiAppInfo[]> {
   const agents = await registry();
-  const hasNpx = Boolean(findCommand("npx"));
   const hasUvx = Boolean(findCommand("uvx"));
   return agents
     .map((a) => {
       const { via, target } = howToRun(a);
       const installed =
-        via === "download" ? existsSync(TEST_REGISTRY && a.distribution.local ? a.distribution.local.command : join(installDir(a), (target as BinaryTarget).cmd)) : via === "npx" ? hasNpx : via === "uvx" ? hasUvx : false;
+        via === "download"
+          ? existsSync(TEST_REGISTRY && a.distribution.local ? a.distribution.local.command : join(installDir(a), (target as BinaryTarget).cmd))
+          : via === "npx"
+            ? Boolean(npmBin(installDir(a), (target as PkgTarget).package, a.id))
+            : via === "uvx"
+              ? hasUvx
+              : false;
       return {
         id: a.id,
         name: a.name,
@@ -187,7 +318,7 @@ export async function listApps(s: Settings = getSettings()): Promise<AiAppInfo[]
         website: a.website ?? a.repository,
         via,
         installed,
-        needs: via === "npx" && !hasNpx ? "Node.js" : via === "uvx" && !hasUvx ? "uv (Python)" : undefined,
+        needs: via === "uvx" && !hasUvx ? "uv (Python)" : undefined,
         enabled: s.providerOrder.includes(`app:${a.id}`),
         status: statusCache.get(a.id),
         note: NOTES[a.id],
@@ -204,7 +335,9 @@ export async function installApp(id: string, onProgress: (text: string) => void 
   if (!a) throw new Error("That AI app isn't in the registry any more.");
   const { via, target } = howToRun(a);
   if (via === null) throw new Error(`${a.name} doesn't have a version for this computer.`);
-  if (via !== "download" || (TEST_REGISTRY && a.distribution.local)) return; // npx / uvx fetch the app on first launch
+  if (TEST_REGISTRY && a.distribution.local) return;
+  if (via === "npx") return installNpm(a, target as PkgTarget, onProgress);
+  if (via !== "download") return; // uvx fetches the app on first launch
   const t = target as BinaryTarget;
   const dir = installDir(a);
   if (existsSync(join(dir, t.cmd))) return;
@@ -230,7 +363,7 @@ export async function installApp(id: string, onProgress: (text: string) => void 
     const r =
       /\.zip$/i.test(name) && process.platform === "linux"
         ? spawnSync("unzip", ["-q", "-o", file, "-d", dir], { encoding: "utf8" })
-        : spawnSync("tar", ["-xf", file, "-C", dir], { encoding: "utf8" });
+        : spawnSync(systemTar(), ["-xf", file, "-C", dir], { encoding: "utf8", windowsHide: true });
     await rm(file, { force: true });
     if (r.status !== 0) throw new Error(`Couldn't unpack ${a.name}: ${(r.stderr || r.error?.message || "unknown error").slice(0, 200)}`);
   } else {
@@ -246,7 +379,7 @@ export async function uninstallApp(id: string): Promise<void> {
 }
 
 /** How to start the app in ACP mode (optionally with different args, e.g. for terminal sign-in). */
-export async function launchSpec(id: string, override?: { args?: string[]; env?: Record<string, string> }): Promise<LaunchSpec> {
+export async function launchSpec(id: string, override?: { args?: string[]; appendArgs?: string[]; env?: Record<string, string> }): Promise<LaunchSpec> {
   const a = (await registry()).find((x) => x.id === id);
   if (!a) throw new Error("That AI app isn't in the registry any more.");
   const { via, target } = howToRun(a);
@@ -255,14 +388,23 @@ export async function launchSpec(id: string, override?: { args?: string[]; env?:
     const t = target as BinaryTarget;
     const exe = TEST_REGISTRY && a.distribution.local ? t.cmd : join(installDir(a), t.cmd);
     if (!existsSync(exe)) throw new Error(`${a.name} isn't set up yet — click Set up in Settings → AI brain.`);
-    return { command: exe, args: override?.args ?? t.args ?? [], env, shell: false };
+    return { command: exe, args: override?.args ?? [...(t.args ?? []), ...(override?.appendArgs ?? [])], env, shell: false };
   }
-  if (via === "npx" || via === "uvx") {
+  if (via === "npx") {
     const t = target as PkgTarget;
-    const tool = findCommand(via);
-    if (!tool) throw new Error(`${a.name} needs ${via === "npx" ? "Node.js (nodejs.org)" : "uv (docs.astral.sh/uv)"} installed on this computer.`);
-    const pre = via === "npx" ? ["-y", t.package] : [t.package];
-    return { command: tool, args: [...pre, ...(override?.args ?? t.args ?? [])], env, shell: process.platform === "win32" };
+    const bin = npmBin(installDir(a), t.package, a.id);
+    if (!bin) throw new Error(`${a.name} isn't set up yet — click Connect in Settings → AI brain.`);
+    await ensureShims();
+    const js = /\.(c|m)?js$/i.test(bin) || /^#!.*node/.test(readFileSync(bin, "utf8").slice(0, 120));
+    return js
+      ? { command: process.execPath, args: [bin, ...(override?.args ?? [...(t.args ?? []), ...(override?.appendArgs ?? [])])], env: { ...nodeEnv(), ...(t.env ?? {}), ...(override?.env ?? {}) }, shell: false }
+      : { command: bin, args: override?.args ?? [...(t.args ?? []), ...(override?.appendArgs ?? [])], env: { ...nodeEnv(), ...(t.env ?? {}), ...(override?.env ?? {}) }, shell: false };
+  }
+  if (via === "uvx") {
+    const t = target as PkgTarget;
+    const tool = findCommand("uvx");
+    if (!tool) throw new Error(`${a.name} needs uv (docs.astral.sh/uv) installed on this computer.`);
+    return { command: tool, args: [t.package, ...(override?.args ?? [...(t.args ?? []), ...(override?.appendArgs ?? [])])], env, shell: process.platform === "win32" };
   }
   throw new Error(`${a.name} doesn't have a version for this computer.`);
 }

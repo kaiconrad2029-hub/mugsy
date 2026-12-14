@@ -283,7 +283,8 @@ export type AppEvent =
   | { type: "browser"; chatId: string; status: BrowserStatus }
   | { type: "activity"; entry: ActivityEntry }
   | { type: "focus-browser"; chatId: string }
-  | { type: "app-progress"; id: string; text: string };
+  | { type: "app-progress"; id: string; text: string }
+  | { type: "app-login"; id: string; text: string };
 
 export interface Rect {
   x: number;

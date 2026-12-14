@@ -52,6 +52,9 @@ const api = {
     check: (id: string): Promise<{ status: "ready" | "signin" | "error"; message: string }> => ipcRenderer.invoke("apps:check", id),
     signIn: (id: string): Promise<{ ok: boolean; message: string }> => ipcRenderer.invoke("apps:signIn", id),
     enable: (id: string, on: boolean): Promise<SettingsView> => ipcRenderer.invoke("apps:enable", id, on),
+    loginInput: (id: string, text: string): Promise<void> => ipcRenderer.invoke("apps:loginInput", id, text),
+    loginCancel: (id: string): Promise<void> => ipcRenderer.invoke("apps:loginCancel", id),
+    loginTerminal: (id: string): Promise<void> => ipcRenderer.invoke("apps:loginTerminal", id),
   },
   brain: {
     /** test a service with a new key (or the saved one) and list its models */

@@ -297,6 +297,9 @@ export function installMockApiIfNeeded() {
         apps = apps.map((x) => (x.id === id ? { ...x, status: "ready" } : x));
         return { ok: true, message: "Signed in." };
       },
+      loginInput: async () => {},
+      loginCancel: async () => {},
+      loginTerminal: async () => {},
       enable: async (id, on) => {
         const key = `app:${id}` as const;
         const order = settings.providerOrder.filter((p) => p !== key);

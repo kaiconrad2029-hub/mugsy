@@ -4,7 +4,7 @@
  * Spec: agentclientprotocol.com/protocol/v1
  */
 import { spawn, type ChildProcess } from "node:child_process";
-import { app } from "electron";
+import { app, shell } from "electron";
 import { launchSpec, openTerminal, setAppStatus, type LaunchSpec } from "./apps";
 
 type Json = Record<string, unknown>;
@@ -194,8 +194,72 @@ export async function checkApp(appId: string): Promise<{ status: "ready" | "sign
   }
 }
 
-/** Runs the app's own sign-in: in the browser (agent auth) or a terminal window (terminal auth). */
-export async function signInApp(appId: string, title: string): Promise<{ ok: boolean; message: string }> {
+/* ----------------- sign-in that the app runs as a command ----------------- */
+
+const logins = new Map<string, ChildProcess>();
+const ANSI = /\u001b\[[0-9;?]*[ -/]*[@-~]|\u001b\][^\u0007]*\u0007|\r/g;
+
+export const loginInput = (appId: string, text: string) => logins.get(appId)?.stdin?.write(text + "\n");
+export const cancelLogin = (appId: string) => logins.get(appId)?.kill();
+
+/**
+ * Some apps sign in with a small command (e.g. "kimi --login": a device code + a web page).
+ * Instead of opening a terminal window (often blocked on school/work computers), Mugsy runs it
+ * itself, shows what it prints, opens the sign-in page in the browser and lets the user type replies.
+ */
+async function runLogin(appId: string, spec: LaunchSpec, onOutput: (text: string) => void): Promise<{ ok: boolean; message: string }> {
+  cancelLogin(appId);
+  const p = spawn(spec.command, spec.args, {
+    cwd: cwdDefault(),
+    env: { ...process.env, ...spec.env, NO_COLOR: "1", FORCE_COLOR: "0", TERM: "dumb" },
+    shell: spec.shell,
+    stdio: ["pipe", "pipe", "pipe"],
+    windowsHide: true,
+  });
+  logins.set(appId, p);
+  const opened = new Set<string>();
+  const onData = (d: Buffer) => {
+    const text = d.toString("utf8").replace(ANSI, "");
+    onOutput(text);
+    for (const url of text.match(/https:\/\/[^\s"'<>)\]]+/g) ?? []) {
+      if (opened.size < 2 && !opened.has(url)) {
+        opened.add(url);
+        void shell.openExternal(url);
+      }
+    }
+  };
+  p.stdout!.on("data", onData);
+  p.stderr!.on("data", onData);
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => p.kill(), 15 * 60_000);
+    p.on("error", (e) => {
+      clearTimeout(timer);
+      logins.delete(appId);
+      resolve({ ok: false, message: `Couldn't start the sign-in: ${e.message}` });
+    });
+    p.on("exit", (code) => {
+      clearTimeout(timer);
+      logins.delete(appId);
+      resolve(code === 0 ? { ok: true, message: "Signed in." } : { ok: false, message: "The sign-in didn't finish. Try again." });
+    });
+  });
+}
+
+/** Opens the app's command sign-in in a real terminal window (fallback). */
+export async function signInInTerminal(appId: string, title: string) {
+  const c = new AcpClient(await launchSpec(appId), cwdDefault());
+  try {
+    await c.initialize();
+    const t = c.authMethods.find((m) => m.type === "terminal");
+    if (!t) throw new Error("This app doesn't have a terminal sign-in.");
+    openTerminal(await launchSpec(appId, { appendArgs: t.args as string[] | undefined, env: t.env as Record<string, string> | undefined }), `Sign in to ${title}`);
+  } finally {
+    c.close();
+  }
+}
+
+/** Runs the app's own sign-in: its browser sign-in, or its sign-in command shown inside Mugsy. */
+export async function signInApp(appId: string, title: string, onOutput: (text: string) => void = () => {}): Promise<{ ok: boolean; message: string }> {
   const c = new AcpClient(await launchSpec(appId), cwdDefault());
   try {
     await c.initialize();
@@ -206,11 +270,21 @@ export async function signInApp(appId: string, title: string): Promise<{ ok: boo
       return { ok: true, message: "Signed in." };
     }
     if (terminal) {
-      openTerminal(await launchSpec(appId, { args: terminal.args as string[] | undefined, env: terminal.env as Record<string, string> | undefined }), `Sign in to ${title}`);
-      return { ok: false, message: "Finish signing in in the terminal window that opened, then click Check." };
+      c.close();
+      let last = "";
+      const r = await runLogin(appId, await launchSpec(appId, { appendArgs: terminal.args as string[] | undefined, env: terminal.env as Record<string, string> | undefined }), (t) => {
+        last = (last + t).slice(-600);
+        onOutput(t);
+      });
+      if (!r.ok) return r;
+      // some sign-in commands exit normally even when they failed: make sure it really worked
+      const chk = await checkApp(appId);
+      if (chk.status === "ready") return r;
+      const why = last.trim().split("\n").filter(Boolean).pop() ?? "";
+      return { ok: false, message: `The sign-in didn't finish.${why ? ` The app said: ${why.slice(0, 200)}` : ""}` };
     }
     if (!c.authMethods.length) return { ok: true, message: "This app didn't ask for a sign-in." };
-    return { ok: false, message: "This app signs in with an API key. Set it up in the app itself first (see its website)." };
+    return { ok: false, message: `${title} only works with an API key, not an account sign-in. Pick another app, or paste a key under “Paste any API key”.` };
   } catch (e) {
     return { ok: false, message: classify(e).message };
   } finally {

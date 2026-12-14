@@ -2,7 +2,7 @@ import { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell } from "electro
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { AppEvent, EmailSettings, ProviderId, Rect, SavedSiteInput, SecretName, Settings, SettingsView, ThemeMode } from "../shared/types";
-import { closeAllAppSessions, checkApp, signInApp } from "./agent/acp";
+import { cancelLogin, closeAllAppSessions, checkApp, loginInput, signInApp, signInInTerminal } from "./agent/acp";
 import { installApp, listApps, registry, setAppEnabled, uninstallApp } from "./agent/apps";
 import { nameOf, providerReady, refreshChatgptReady, testProvider } from "./agent/brain";
 import { addKey, guessService, removeKey, testKey, updateKey } from "./agent/keys";
@@ -160,7 +160,13 @@ function registerIpc() {
   ipcMain.handle("apps:check", (_e, id: string) => checkApp(String(id)));
   ipcMain.handle("apps:signIn", async (_e, id: string) => {
     const a = (await registry()).find((x) => x.id === id);
-    return signInApp(String(id), a?.name ?? String(id));
+    return signInApp(String(id), a?.name ?? String(id), (text) => send({ type: "app-login", id: String(id), text }));
+  });
+  ipcMain.handle("apps:loginInput", (_e, id: string, text: string) => void loginInput(String(id), String(text)));
+  ipcMain.handle("apps:loginCancel", (_e, id: string) => void cancelLogin(String(id)));
+  ipcMain.handle("apps:loginTerminal", async (_e, id: string) => {
+    const a = (await registry()).find((x) => x.id === id);
+    await signInInTerminal(String(id), a?.name ?? String(id));
   });
   ipcMain.handle("apps:enable", async (_e, id: string, on: boolean) => view(await setAppEnabled(String(id), Boolean(on))));
 

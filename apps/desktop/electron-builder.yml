@@ -14,6 +14,11 @@ files:
   - package.json
   - "!**/*.map"
 
+# a complete copy of npm (made by scripts/pack-npm.cjs): Mugsy's built-in Node uses it to
+# install AI apps, so nobody needs to install Node.js
+extraResources:
+  - from: build-extra/npm.tgz
+    to: npm.tgz
 asarUnpack:
   - resources/**
   - out/main/mcp-bridge.js
