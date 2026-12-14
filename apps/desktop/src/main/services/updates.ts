@@ -16,7 +16,7 @@ import type { UpdateStatus } from "../../shared/types";
 
 const { autoUpdater } = updaterPkg;
 
-export const DOWNLOAD_PAGE = "https://mugsy.wasmer.app/#download";
+export const DOWNLOAD_PAGE = "https://muggo.wasmer.app/#download";
 const FEED = "https://github.com/kaiconrad2029-hub/mugsy/releases/latest/download";
 const EVERY = 4 * 60 * 60 * 1000;
 
