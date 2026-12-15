@@ -21,12 +21,27 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: windows-latest
+          - name: windows
+            os: windows-latest
             target: --win
-          - os: macos-latest
+          - name: mac
+            os: macos-latest
             target: --mac
-          - os: ubuntu-latest
+          - name: linux
+            os: ubuntu-latest
             target: --linux
+          # Older Macs (macOS 12 Monterey): Electron 44+ needs macOS 13, so this one is built
+          # on Electron 43, the last version that runs on Monterey. One file for Intel and
+          # Apple-chip Macs. Only the .dmg is uploaded, so it never replaces the normal Mac
+          # update files (latest-mac.yml), and the app itself never installs updates on a Mac.
+          - name: mac-monterey
+            os: macos-latest
+            target: >-
+              --mac dmg --universal
+              -c.electronVersion=43.9.2
+              -c.mac.minimumSystemVersion=12.0
+              '-c.mac.artifactName=Muggo-mac-monterey-universal.${ext}'
+            only: Muggo-mac-monterey-universal.dmg
     runs-on: ${{ matrix.os }}
     env:
       PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
@@ -42,9 +57,13 @@ jobs:
       - name: Build installer
         working-directory: apps/desktop
         run: npx electron-builder ${{ matrix.target }} --publish never
+      - name: Keep only this build's installer
+        if: ${{ matrix.only }}
+        shell: bash
+        run: find apps/desktop/release -maxdepth 1 -type f ! -name '${{ matrix.only }}' -delete
       - uses: actions/upload-artifact@v4
         with:
-          name: installers-${{ matrix.os }}
+          name: installers-${{ matrix.name }}
           if-no-files-found: error
           path: |
             apps/desktop/release/*.exe

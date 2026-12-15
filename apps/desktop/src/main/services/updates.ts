@@ -16,8 +16,13 @@ import type { UpdateStatus } from "../../shared/types";
 
 const { autoUpdater } = updaterPkg;
 
-export const DOWNLOAD_PAGE = "https://muggo.wasmer.app/#download";
 const FEED = "https://github.com/kaiconrad2029-hub/mugsy/releases/latest/download";
+/**
+ * The "older Macs" build (macOS 12 Monterey) runs on Electron 43; Electron 44+ needs macOS 13.
+ * Its download button goes straight to its own installer, never the normal Mac one.
+ */
+const OLDER_MAC = process.platform === "darwin" && Number(process.versions.electron.split(".")[0]) < 44;
+export const DOWNLOAD_PAGE = OLDER_MAC ? `${FEED}/Muggo-mac-monterey-universal.dmg` : "https://muggo.wasmer.app/#download";
 const EVERY = 4 * 60 * 60 * 1000;
 
 /** Windows (per-user NSIS) and AppImage can install updates themselves */

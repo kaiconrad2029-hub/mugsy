@@ -36,6 +36,10 @@ export function DownloadButtons({ compact = false }: { compact?: boolean }) {
             Intel Mac
           </a>{" "}
           ·{" "}
+          <a className="font-bold text-ink underline decoration-accent decoration-2 underline-offset-2" href={DOWNLOADS.mac.older.file}>
+            {DOWNLOADS.mac.older.label}
+          </a>{" "}
+          ·{" "}
           <a className="font-bold text-ink underline decoration-accent decoration-2 underline-offset-2" href={DOWNLOADS.linux.alt.file}>
             .deb
           </a>{" "}

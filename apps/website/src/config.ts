@@ -12,7 +12,14 @@ const latest = (file: string) => `https://github.com/${GITHUB_REPO}/releases/lat
 
 export const DOWNLOADS = {
   windows: { label: "Windows", note: "Windows 10/11 · 64-bit installer", file: latest("Muggo-Setup-win-x64.exe") },
-  mac: { label: "macOS", note: "Apple Silicon (.dmg)", file: latest("Muggo-mac-arm64.dmg"), alt: { label: "Intel Mac", file: latest("Muggo-mac-x64.dmg") } },
+  mac: {
+    label: "macOS",
+    note: "macOS 13+ · Apple Silicon (.dmg)",
+    file: latest("Muggo-mac-arm64.dmg"),
+    alt: { label: "Intel Mac", file: latest("Muggo-mac-x64.dmg") },
+    // macOS 12: built on an older engine; one file for Intel and Apple-chip Macs
+    older: { label: "Older Mac (macOS 12 Monterey)", file: latest("Muggo-mac-monterey-universal.dmg") },
+  },
   linux: { label: "Linux", note: "AppImage · also .deb", file: latest("Muggo-linux-x64.AppImage"), alt: { label: ".deb package", file: latest("Muggo-linux-x64.deb") } },
 } as const;
 

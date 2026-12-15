@@ -31,6 +31,10 @@ const QA = [
     a: "No. From version 0.1.4 Muggo updates itself. On Windows and Linux (AppImage) it downloads new versions in the background and installs them when you restart, with no admin rights needed. On a Mac it tells you when a new version is out and opens the download for you.",
   },
   {
+    q: "Will it run on my older Mac?",
+    a: "Yes, back to macOS 12 Monterey. If your Mac is on Monterey, use the “Older Mac (macOS 12 Monterey)” download under the buttons; it works on both Intel and Apple-chip Macs. Not sure which macOS you have? Click the Apple menu → About This Mac. Macs on macOS 13 Ventura or newer use the normal download.",
+  },
+  {
     q: "Wasn't this called Mugsy?",
     a: "Yes. From version 0.1.4 the app is called Muggo, because another big company already uses the old name. It's the same free app: install Muggo and your chats, settings and helpers come across by themselves. After that you can uninstall Mugsy.",
   },
