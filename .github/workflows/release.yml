@@ -40,6 +40,7 @@ jobs:
               --mac dmg --universal
               -c.electronVersion=43.9.2
               -c.mac.minimumSystemVersion=12.0
+              '-c.mac.x64ArchFiles=**/node_modules/@napi-rs/canvas-darwin-*/**'
               '-c.mac.artifactName=Muggo-mac-monterey-universal.${ext}'
             only: Muggo-mac-monterey-universal.dmg
     runs-on: ${{ matrix.os }}
