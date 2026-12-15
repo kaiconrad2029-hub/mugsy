@@ -1,6 +1,6 @@
 import { IconBean, IconCheck, IconEnvelope, IconInboxBroom, IconLock, MugHelperAvatar } from "@mugsy/brand";
 import type { EmailProviderInfo, EmailSettings, TestResult } from "@shared/types";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Field, Notice, PageHeader, Panel } from "../components/ui";
 import { useStore } from "../lib/store";
 
@@ -17,7 +17,8 @@ export function EmailScreen() {
   const settings = useStore((s) => s.settings);
   const setSettings = useStore((s) => s.setSettings);
   const accounts = settings?.emailAccounts ?? [];
-  const [adding, setAdding] = useState(accounts.length === 0);
+  /** null = not adding; "" = a new address; an address = re-enter that account's app password */
+  const [adding, setAdding] = useState<string | null>(accounts.length === 0 ? "" : null);
 
   if (!settings) return null;
 
@@ -30,8 +31,8 @@ export function EmailScreen() {
             title={accounts.length === 1 ? "Your connected inbox" : `Your ${accounts.length} connected inboxes`}
             icon={<IconEnvelope size={28} />}
             actions={
-              !adding ? (
-                <button className="mg-btn-primary text-sm" onClick={() => setAdding(true)}>
+              adding === null ? (
+                <button className="mg-btn-primary text-sm" onClick={() => setAdding("")}>
                   + Add another email
                 </button>
               ) : undefined
@@ -44,10 +45,11 @@ export function EmailScreen() {
                   id={a.id}
                   address={a.user}
                   ready={settings.emailReady[a.id] ?? false}
+                  onFix={() => setAdding(a.user)}
                   onRemove={async () => {
                     const next = await window.mugsy.email.disconnect(a.id);
                     setSettings(next);
-                    if (!next.emailAccounts.length) setAdding(true);
+                    if (!next.emailAccounts.length) setAdding("");
                   }}
                 />
               ))}
@@ -59,16 +61,16 @@ export function EmailScreen() {
           </Panel>
         ) : null}
 
-        {adding ? (
+        {adding !== null ? (
           <Wizard
-            key={accounts.length}
-            initial=""
+            key={`${accounts.length}:${adding}`}
+            initial={adding}
             first={!accounts.length}
             onDone={(s) => {
               setSettings(s);
-              setAdding(false);
+              setAdding(null);
             }}
-            onCancel={accounts.length ? () => setAdding(false) : undefined}
+            onCancel={accounts.length ? () => setAdding(null) : undefined}
           />
         ) : null}
 
@@ -96,7 +98,7 @@ export function EmailScreen() {
   );
 }
 
-function AccountRow({ id, address, ready, onRemove }: { id: string; address: string; ready: boolean; onRemove: () => void }) {
+function AccountRow({ id, address, ready, onFix, onRemove }: { id: string; address: string; ready: boolean; onFix: () => void; onRemove: () => void }) {
   const [status, setStatus] = useState<TestResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(false);
@@ -106,8 +108,13 @@ function AccountRow({ id, address, ready, onRemove }: { id: string; address: str
         <MugHelperAvatar variant="classic-cream" state={ready ? "happy" : "idle"} size={48} />
         <div className="min-w-0 flex-1">
           <p className="truncate font-extrabold">{address}</p>
-          <p className="text-xs text-ink-soft">{ready ? "Connected" : "Needs its app password again — remove it and add it back"}</p>
+          <p className="text-xs text-ink-soft">{ready ? "Connected" : "Needs its app password again"}</p>
         </div>
+        {!ready ? (
+          <button className="mg-btn-primary text-sm" onClick={onFix}>
+            Re-enter password
+          </button>
+        ) : null}
         <button
           className="mg-btn text-sm"
           disabled={busy}
@@ -195,6 +202,12 @@ function Wizard({
     setBusy("");
   };
 
+  // reconnecting an account: skip straight to its app-password step
+  useEffect(() => {
+    if (initial) void detect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const open = (url?: string) => {
     if (!url) return;
     void window.mugsy.os.openExternal(url);
@@ -203,7 +216,7 @@ function Wizard({
 
   return (
     <Panel
-      title={first ? "Connect your email" : "Add another email"}
+      title={first ? "Connect your email" : initial ? `Reconnect ${initial}` : "Add another email"}
       subtitle="No server settings, no sign-up. Muggo talks to your mailbox directly from this computer."
       icon={<IconEnvelope size={28} />}
       actions={

@@ -137,6 +137,8 @@ export interface SettingsView extends Settings {
   chatgpt: ChatGptStatus;
   /** account id → its password is saved */
   emailReady: Record<string, boolean>;
+  /** saved keys/passwords that couldn't be unlocked (copied from Mugsy) and need entering again */
+  lostSecrets: string[];
   vault: VaultStatus;
   platform: string;
   homeDir: string;

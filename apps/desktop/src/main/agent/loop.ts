@@ -17,6 +17,7 @@ import type { ChatHub, ChatSession } from "../services/chats";
 import { getSettings, helperById } from "../services/settings";
 import { browsers } from "../services/webview";
 import { classify, closeAppSession, sessionFor, type AcpClient } from "./acp";
+import { setAppStatus } from "./apps";
 import { explain, nameOf, NoBrainError, providerReady, think } from "./brain";
 import { mcpServerFor, registerToolset, unregisterToolset } from "./mcpHost";
 import { systemPrompt } from "./prompt";
@@ -127,8 +128,13 @@ export class Agent {
             if (signal.aborted) throw e;
             const err = classify(e);
             const who = nameOf(`app:${next.id}`, settings);
+            if (err.kind === "auth") setAppStatus(next.id, "signin");
             if (!after) throw new NoBrainError(`${who} ${err.kind === "other" ? `hit a problem: ${err.message}` : err.message}.${err.kind === "auth" ? " Sign in under Settings → AI brain → AI apps." : ""}`);
-            session.info(`${who} ${err.kind === "other" ? "hit a problem" : err.message} — handing the task to ${nextName}.`);
+            session.info(
+              err.kind === "auth"
+                ? `${who} isn't signed in yet (Settings → AI brain → ${who} → Sign in) — handing the task to ${nextName}.`
+                : `${who} ${err.kind === "other" ? "hit a problem" : err.message} — handing the task to ${nextName}.`,
+            );
             session.activity("info", `${who}: ${err.message}`);
             continue;
           }

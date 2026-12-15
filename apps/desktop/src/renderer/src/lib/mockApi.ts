@@ -40,6 +40,7 @@ export function installMockApiIfNeeded() {
     hasBrain: new URLSearchParams(location.search).has("key"),
     providerKeys: { chatgpt: false, groq: new URLSearchParams(location.search).has("key"), mistral: false, gemini: false, ollama: false },
     emailReady: {},
+    lostSecrets: [],
     vault: { available: true, weak: false },
     platform: "preview",
     homeDir: "/Users/you",

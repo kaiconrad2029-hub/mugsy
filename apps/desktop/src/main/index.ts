@@ -16,7 +16,7 @@ import { applyPlannedOps } from "./agent/tools/files";
 import { ChatHub } from "./services/chats";
 import { detectProvider, testEmail } from "./services/email";
 import { getSettings, updateSettings } from "./services/settings";
-import { deleteSite, getSecret, hasSecret, listSites, saveSite, setSecret, vaultStatus } from "./services/vault";
+import { checkVault, deleteSite, getSecret, hasSecret, listSites, saveSite, setSecret, unreadableSecrets, vaultStatus } from "./services/vault";
 import { checkForUpdates, installUpdate, startUpdates, updateStatus } from "./services/updates";
 import { browsers } from "./services/webview";
 
@@ -33,6 +33,27 @@ browsers.onStatus = (chatId, status) => hub.get(chatId)?.setBrowser(status);
 browsers.onFocus = (chatId) => send({ type: "focus-browser", chatId });
 browsers.onNote = (chatId, text) => hub.get(chatId)?.note(text);
 
+/** friendly names for the saved secrets that need entering again (only ones still in use) */
+function lostSecretLabels(s: Settings): string[] {
+  const out: string[] = [];
+  for (const n of unreadableSecrets()) {
+    if (n === "groqKey" || n === "mistralKey" || n === "geminiKey") {
+      if (s.providerOrder.includes(n.replace("Key", "") as ProviderId)) out.push(`your ${nameOf(n.replace("Key", "") as ProviderId, s)} key (Settings → AI brain)`);
+    } else if (n === "chatgptAuth") out.push("your ChatGPT sign-in (Settings → AI brain)");
+    else if (n.startsWith("apiKey:")) {
+      const k = s.apiKeys.find((x) => `apiKey:${x.id}` === n);
+      if (k) out.push(`your ${nameOf(`key:${k.id}` as ProviderId, s)} key (Settings → AI brain)`);
+    } else if (n.startsWith("emailPassword:")) {
+      const a = s.emailAccounts.find((x) => `emailPassword:${x.id}` === n);
+      if (a) out.push(`the app password for ${a.user} (Email)`);
+    } else if (n.startsWith("site:")) {
+      const site = listSites().find((x) => `site:${x.id}` === n);
+      if (site) out.push(`the password for ${site.name} (Logins)`);
+    }
+  }
+  return out;
+}
+
 async function view(s: Settings = getSettings()): Promise<SettingsView> {
   const chatgpt = await refreshChatgptReady();
   return {
@@ -43,6 +64,7 @@ async function view(s: Settings = getSettings()): Promise<SettingsView> {
     providerNames: Object.fromEntries(s.providerOrder.map((p) => [p, nameOf(p, s)])),
     emailReady: Object.fromEntries(s.emailAccounts.map((a) => [a.id, hasSecret(`emailPassword:${a.id}`)])),
     vault: await vaultStatus(),
+    lostSecrets: lostSecretLabels(s),
     platform: process.platform,
     homeDir: homedir(),
   };
@@ -307,6 +329,7 @@ async function migrateEmailSecret() {
 
 app.whenReady().then(async () => {
   app.setAppUserModelId("app.muggo.desktop");
+  await checkVault().catch(() => []);
   await migrateEmailSecret().catch(() => {});
   hub.load();
   registerIpc();

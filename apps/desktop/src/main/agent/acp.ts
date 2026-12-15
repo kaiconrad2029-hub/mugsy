@@ -35,6 +35,30 @@ export class AcpClient {
   authMethods: Json[] = [];
   agentName = "";
   onNotification: (method: string, params: Json) => void = () => {};
+  /** what the app last said about its sign-in ("auth/status_update"), if it says anything */
+  authState: "signed-in" | "signed-out" | null = null;
+  private authWaiters: (() => void)[] = [];
+
+  private noteAuth(method: string, params: Json) {
+    if (!/auth\/status_update$/.test(method)) return;
+    const st = String((params.state as string | undefined) ?? ((params.authStatus as Json | undefined)?.kind as string | undefined) ?? "");
+    if (/^(unauthenticated|none|signed.?out|logged.?out)$/i.test(st)) this.authState = "signed-out";
+    else if (st) this.authState = "signed-in";
+    for (const w of this.authWaiters.splice(0)) w();
+  }
+
+  /** wait a moment for the app to say whether it's signed in (apps that don't say anything: null) */
+  async authSettled(ms: number) {
+    if (this.authState) return this.authState;
+    await new Promise<void>((r) => {
+      const t = setTimeout(r, ms);
+      this.authWaiters.push(() => {
+        clearTimeout(t);
+        r();
+      });
+    });
+    return this.authState;
+  }
   onRequest: (method: string, params: Json) => Promise<Json> = async (m) => {
     throw Object.assign(new Error(`Method not found: ${m}`), { code: -32601 });
   };
@@ -76,7 +100,10 @@ export class AcpClient {
         continue;
       }
       if (msg.method && msg.id !== undefined) void this.answer(msg.id, msg.method, msg.params ?? {});
-      else if (msg.method) this.onNotification(msg.method, msg.params ?? {});
+      else if (msg.method) {
+        this.noteAuth(msg.method, msg.params ?? {});
+        this.onNotification(msg.method, msg.params ?? {});
+      }
       else if (typeof msg.id === "number" && this.pending.has(msg.id)) {
         const p = this.pending.get(msg.id)!;
         this.pending.delete(msg.id);
@@ -158,6 +185,17 @@ export function classify(e: unknown): AcpError {
 }
 
 /** Pick the sign-in method that opens the browser (not "paste an API key"). */
+/**
+ * A few apps declare a sign-in command that only works in a real terminal window (a full-screen
+ * text UI). Where the same app has a plain sign-in command that just prints a link and asks for
+ * a code, use that one so the sign-in works inside Muggo.
+ */
+const PLAIN_LOGIN: Record<string, Record<string, string[]>> = {
+  // Claude Code's own "auth login": opens claude.ai, then finishes by itself or takes a pasted code
+  "claude-acp": { "claude-login": ["--cli", "auth", "login", "--claudeai"] },
+};
+const loginArgs = (appId: string, m: Json) => PLAIN_LOGIN[appId]?.[String(m.id)] ?? (m.args as string[] | undefined);
+
 function bestAuth(methods: Json[]) {
   const agent = methods.filter((m) => !m.type || m.type === "agent");
   const nice = (m: Json) => /login|sign|account|oauth|browser|google|github|chatgpt|subscription/i.test(`${m.id} ${m.name}`);
@@ -179,6 +217,12 @@ export async function checkApp(appId: string): Promise<{ status: "ready" | "sign
     c = new AcpClient(await launchSpec(appId), cwdDefault());
     await c.initialize();
     await c.request("session/new", { cwd: cwdDefault(), mcpServers: [] }, 90_000);
+    // some apps (Claude) open a session fine while signed out and only fail on the first task,
+    // but they do announce their sign-in state right away
+    if ((await c.authSettled(2500)) === "signed-out") {
+      setAppStatus(appId, "signin");
+      return { status: "signin", message: "Not signed in yet — click Sign in." };
+    }
     setAppStatus(appId, "ready");
     return { status: "ready", message: "Ready to work." };
   } catch (e) {
@@ -218,9 +262,13 @@ async function runLogin(appId: string, spec: LaunchSpec, onOutput: (text: string
   });
   logins.set(appId, p);
   const opened = new Set<string>();
+  let appOpensBrowser = false;
   const onData = (d: Buffer) => {
     const text = d.toString("utf8").replace(ANSI, "");
     onOutput(text);
+    // the app opens the page itself: just show the link (the "Open sign-in page" button) in case it didn't
+    if (/opening (the |your )?browser/i.test(text)) appOpensBrowser = true;
+    if (appOpensBrowser) return;
     for (const url of text.match(/https:\/\/[^\s"'<>)\]]+/g) ?? []) {
       if (opened.size < 2 && !opened.has(url)) {
         opened.add(url);
@@ -272,7 +320,7 @@ export async function signInApp(appId: string, title: string, onOutput: (text: s
     if (terminal) {
       c.close();
       let last = "";
-      const r = await runLogin(appId, await launchSpec(appId, { appendArgs: terminal.args as string[] | undefined, env: terminal.env as Record<string, string> | undefined }), (t) => {
+      const r = await runLogin(appId, await launchSpec(appId, { appendArgs: loginArgs(appId, terminal), env: terminal.env as Record<string, string> | undefined }), (t) => {
         last = (last + t).slice(-600);
         onOutput(t);
       });

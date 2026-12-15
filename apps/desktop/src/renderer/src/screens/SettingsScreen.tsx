@@ -36,6 +36,20 @@ export function SettingsScreen() {
       <PageHeader title="Settings" subtitle="Everything here stays on your computer." />
 
       <div className="space-y-6">
+        {settings.lostSecrets.length ? (
+          <Notice tone="warn">
+            <p className="font-extrabold">Please enter {settings.lostSecrets.length === 1 ? "this" : "these"} again</p>
+            <p className="mt-1">
+              Muggo couldn&apos;t unlock some things saved by the old Mugsy app, because Windows locks saved passwords to each app. Enter them once more and
+              you&apos;re set:
+            </p>
+            <ul className="mt-2 list-disc space-y-0.5 pl-5">
+              {settings.lostSecrets.map((l) => (
+                <li key={l}>{l}</li>
+              ))}
+            </ul>
+          </Notice>
+        ) : null}
         <BrainPanel />
 
         <UpdatesPanel />

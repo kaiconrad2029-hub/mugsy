@@ -76,16 +76,49 @@ async function decrypt(enc: string): Promise<string> {
   return result;
 }
 
+/*
+ * Secrets this computer can't unlock any more. The usual reason: they were copied from the old
+ * "Mugsy" app, and Windows locks each app's saved secrets to that app's own data folder. They are
+ * treated as missing (so nothing pretends a key is set up) and listed in Settings to enter again.
+ */
+const unreadable = new Set<string>();
+
+/** Try to unlock every saved secret once at start-up; returns the ones that can't be unlocked. */
+export async function checkVault(): Promise<string[]> {
+  if (!(await safeStorage.isAsyncEncryptionAvailable())) return []; // e.g. a locked Linux keyring: don't judge now
+  const v = load();
+  for (const [name, enc] of Object.entries(v.secrets)) {
+    if (!enc) continue;
+    try {
+      await decrypt(enc);
+    } catch {
+      unreadable.add(name);
+    }
+  }
+  for (const s of v.sites) {
+    if (!s.passwordEnc) continue;
+    try {
+      await decrypt(s.passwordEnc);
+    } catch {
+      unreadable.add(`site:${s.id}`);
+    }
+  }
+  return [...unreadable];
+}
+
+export const unreadableSecrets = () => [...unreadable];
+
 /* ---------------- secrets (Groq key, email app password) ---------------- */
 
 export async function setSecret(name: SecretName, value: string) {
   const v = load();
   if (!value) delete v.secrets[name];
   else v.secrets[name] = await encrypt(value.trim());
+  unreadable.delete(name);
   await persist();
 }
 
-export const hasSecret = (name: SecretName) => Boolean(load().secrets[name]);
+export const hasSecret = (name: SecretName) => Boolean(load().secrets[name]) && !unreadable.has(name);
 
 /** MAIN PROCESS ONLY. Never send the return value over IPC. */
 export async function getSecret(name: SecretName): Promise<string | null> {
@@ -94,13 +127,14 @@ export async function getSecret(name: SecretName): Promise<string | null> {
   try {
     return await decrypt(enc);
   } catch {
+    unreadable.add(name);
     return null;
   }
 }
 
 /* ---------------- saved sites ---------------- */
 
-const toPublic = ({ passwordEnc, ...s }: StoredSite): SavedSite => ({ ...s, hasPassword: Boolean(passwordEnc) });
+const toPublic = ({ passwordEnc, ...s }: StoredSite): SavedSite => ({ ...s, hasPassword: Boolean(passwordEnc) && !unreadable.has(`site:${s.id}`) });
 
 export const listSites = (): SavedSite[] => load().sites.map(toPublic);
 
@@ -132,7 +166,10 @@ export async function saveSite(input: SavedSiteInput): Promise<SavedSite> {
   site.url = url;
   site.loginUrl = loginUrl;
   site.username = input.username.trim();
-  if (passwordEnc) site.passwordEnc = passwordEnc;
+  if (passwordEnc) {
+    site.passwordEnc = passwordEnc;
+    unreadable.delete(`site:${site.id}`);
+  }
   await persist();
   return toPublic(site);
 }
@@ -140,6 +177,7 @@ export async function saveSite(input: SavedSiteInput): Promise<SavedSite> {
 export async function deleteSite(id: string) {
   const v = load();
   v.sites = v.sites.filter((s) => s.id !== id);
+  unreadable.delete(`site:${id}`);
   await persist();
 }
 
