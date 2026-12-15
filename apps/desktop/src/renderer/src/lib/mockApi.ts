@@ -209,7 +209,7 @@ export function installMockApiIfNeeded() {
       name: "Outlook / Hotmail",
       supported: false,
       steps: [],
-      note: "Microsoft turned off app-password access for Outlook.com mailboxes. It needs “Sign in with Microsoft”, which Muggo doesn't have yet.",
+      note: "Microsoft doesn't let mail apps like Muggo connect to Outlook, Hotmail, Live or school/work Microsoft accounts with a password or app password, so Muggo can't use this address. A Gmail, Yahoo or iCloud address works.",
       servers: { imapHost: "outlook.office365.com", imapPort: 993, imapSecure: true, smtpHost: "smtp.office365.com", smtpPort: 587, smtpSecure: false },
       detectedBy: "domain",
     },

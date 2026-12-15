@@ -8,7 +8,7 @@ import nodemailer from "nodemailer";
 import { promises as dns } from "node:dns";
 import type { EmailAccount, EmailProviderInfo, TestResult } from "../../shared/types";
 import { getSettings } from "./settings";
-import { getSecret } from "./vault";
+import { getSecret, hasSecret } from "./vault";
 
 export interface EmailSummary {
   uid: number;
@@ -96,7 +96,7 @@ export const PROVIDERS: Record<string, Provider> = {
     supported: false,
     steps: [],
     note:
-      "Microsoft no longer lets mail apps sign in to Outlook.com, Hotmail or Live with a password or app password — they require “Sign in with Microsoft”, which this version of Muggo doesn't have yet. A Gmail, Yahoo or iCloud address works today.",
+      "Microsoft doesn't let mail apps like Muggo connect to Outlook, Hotmail, Live or school/work Microsoft accounts with a password or app password, so Muggo can't use this address. A Gmail, Yahoo or iCloud address works.",
     servers: { imapHost: "outlook.office365.com", imapPort: 993, imapSecure: true, smtpHost: "smtp.office365.com", smtpPort: 587, smtpSecure: false },
   },
   proton: {
@@ -180,6 +180,9 @@ export function resolveAccount(account?: string): EmailAccount {
   if (!all.length) throw new Error("Email isn't set up yet. Ask the user to open Email in Muggo and connect an account.");
   if (!account) {
     if (all.length === 1) return all[0];
+    // only one of them can actually sign in (e.g. the other needs its password again): use that one
+    const usable = all.filter((a) => hasSecret(`emailPassword:${a.id}`));
+    if (usable.length === 1) return usable[0];
     throw new Error(`Several email accounts are connected (${all.map((a) => a.user).join(", ")}). Say which one with "account".`);
   }
   const want = account.trim().toLowerCase();
@@ -230,6 +233,33 @@ async function findSpecial(c: ImapFlow, use: "\\Trash" | "\\Junk" | "\\Archive")
   const byName = boxes.find((b) => fallback[use].test(b.path));
   if (byName) return byName.path;
   throw new Error(`Couldn't find a ${use.slice(1)} folder on this account.`);
+}
+
+/**
+ * Which of these email ids really are in the open folder. imapflow doesn't throw when a move or
+ * flag change matches nothing (it just returns false), so we check first and report honestly.
+ */
+async function present(c: ImapFlow, uids: number[], folder: string, accountLabel: string): Promise<{ found: number[]; missing: number[] }> {
+  const want = [...new Set(uids.map(Number).filter((n) => Number.isInteger(n) && n > 0))];
+  if (!want.length) throw new Error("No email ids were given.");
+  const hits = await c.search({ uid: want.join(",") }, { uid: true });
+  const have = new Set(Array.isArray(hits) ? hits : []);
+  const found = want.filter((u) => have.has(u));
+  const missing = want.filter((u) => !have.has(u));
+  if (!found.length)
+    throw new Error(
+      `None of those emails (ids ${want.join(", ")}) are in ${folder} on ${accountLabel}, so nothing was changed. Ids only work for the account and folder they were listed from — list the emails again and use those ids.`,
+    );
+  return { found, missing };
+}
+
+export interface MailChange {
+  /** how many emails were actually changed */
+  done: number;
+  /** ids that weren't in the folder (nothing happened to them) */
+  missing: number[];
+  account: string;
+  target?: string;
 }
 
 export async function listUnread(account: string | undefined, limit = 15, folder = "INBOX"): Promise<{ total: number; emails: EmailSummary[] }> {
@@ -295,17 +325,21 @@ export async function listFolders(account?: string) {
   return withImap(account, async (c) => (await c.list()).map((b) => (b.specialUse ? `${b.path} (${b.specialUse})` : b.path)));
 }
 
-export async function moveEmails(account: string | undefined, uids: number[], destination: string, folder = "INBOX") {
+export async function moveEmails(account: string | undefined, uids: number[], destination: string, folder = "INBOX"): Promise<MailChange> {
+  const who = resolveAccount(account).user;
   return withImap(account, async (c) => {
     const lock = await c.getMailboxLock(folder);
     try {
       const target =
-        /^(trash|bin)$/i.test(destination) ? await findSpecial(c, "\\Trash")
+        /^(trash|bin|deleted( messages| items)?)$/i.test(destination) ? await findSpecial(c, "\\Trash")
         : /^(spam|junk)$/i.test(destination) ? await findSpecial(c, "\\Junk")
         : /^archive$/i.test(destination) ? await findSpecial(c, "\\Archive")
         : destination;
-      await c.messageMove(uids, target, { uid: true });
-      return target;
+      const { found, missing } = await present(c, uids, folder, who);
+      const r = await c.messageMove(found, target, { uid: true });
+      if (!r) throw new Error(`The mail server refused to move those emails to ${target}. Nothing was changed.`);
+      const done = r.uidMap ? r.uidMap.size : found.length;
+      return { done, missing, account: who, target };
     } finally {
       lock.release();
     }
@@ -316,10 +350,12 @@ export async function copyEmails(account: string | undefined, uids: number[], de
   return withImap(account, async (c) => {
     const lock = await c.getMailboxLock(folder);
     try {
+      const { found, missing } = await present(c, uids, folder, resolveAccount(account).user);
       const boxes = await c.list();
       if (!boxes.some((b) => b.path === destination)) await c.mailboxCreate(destination);
-      await c.messageCopy(uids, destination, { uid: true });
-      return destination;
+      const r = await c.messageCopy(found, destination, { uid: true });
+      if (!r) throw new Error(`The mail server refused to copy those emails to ${destination}. Nothing was changed.`);
+      return { done: r.uidMap ? r.uidMap.size : found.length, missing, account: resolveAccount(account).user, target: destination } as MailChange;
     } finally {
       lock.release();
     }
@@ -330,7 +366,10 @@ export async function markRead(account: string | undefined, uids: number[], fold
   return withImap(account, async (c) => {
     const lock = await c.getMailboxLock(folder);
     try {
-      await c.messageFlagsAdd(uids, ["\\Seen"], { uid: true });
+      const { found, missing } = await present(c, uids, folder, resolveAccount(account).user);
+      const ok = await c.messageFlagsAdd(found, ["\\Seen"], { uid: true });
+      if (!ok) throw new Error("The mail server didn't accept marking those emails as read. Nothing was changed.");
+      return { done: found.length, missing, account: resolveAccount(account).user } as MailChange;
     } finally {
       lock.release();
     }

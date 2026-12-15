@@ -9,6 +9,10 @@ const accountProp = {
 };
 const who = (a: { account?: string }) => (a.account ? ` (${a.account})` : "");
 
+/** say plainly which ids did nothing, so the AI can't report them as done */
+const skipped = (r: { missing: number[] }) =>
+  r.missing.length ? ` ${r.missing.length} id(s) weren't found and were NOT changed: ${r.missing.join(", ")}. Tell the user, and list emails again if needed.` : "";
+
 export const emailTools = [
   defineTool<{ limit?: number; folder?: string; account?: string }>({
     name: "email_list_unread",
@@ -90,8 +94,8 @@ export const emailTools = [
     summary: (a) => `Moving ${a.uids.length} email(s) to ${a.destination}${who(a)}`,
     risk: () => ({ level: "write" }),
     async run(a) {
-      const target = await mail.moveEmails(a.account, a.uids, a.destination, a.folder);
-      return `Moved ${a.uids.length} email(s) to ${target}.`;
+      const r = await mail.moveEmails(a.account, a.uids, a.destination, a.folder);
+      return `Moved ${r.done} email(s) to ${r.target} on ${r.account}.${skipped(r)}`;
     },
   }),
 
@@ -106,8 +110,8 @@ export const emailTools = [
     summary: (a) => `Labelling ${a.uids.length} email(s) “${a.label}”${who(a)}`,
     risk: () => ({ level: "write" }),
     async run(a) {
-      await mail.copyEmails(a.account, a.uids, a.label, a.folder);
-      return `Labelled ${a.uids.length} email(s) as ${a.label}.`;
+      const r = await mail.copyEmails(a.account, a.uids, a.label, a.folder);
+      return `Labelled ${r.done} email(s) as ${a.label} on ${r.account}.${skipped(r)}`;
     },
   }),
 
@@ -118,8 +122,8 @@ export const emailTools = [
     summary: (a) => `Marking ${a.uids.length} email(s) read${who(a)}`,
     risk: () => ({ level: "write" }),
     async run(a) {
-      await mail.markRead(a.account, a.uids, a.folder);
-      return `Marked ${a.uids.length} email(s) as read.`;
+      const r = await mail.markRead(a.account, a.uids, a.folder);
+      return `Marked ${r.done} email(s) as read on ${r.account}.${skipped(r)}`;
     },
   }),
 

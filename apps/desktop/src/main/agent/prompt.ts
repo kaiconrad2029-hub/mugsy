@@ -15,7 +15,7 @@ export function systemPrompt(helper: Helper, s: Settings): string {
 
 Context: ${os}; home folder ${homedir()}; Downloads ${app.getPath("downloads")}; today ${new Date().toDateString()}.
 Allowed folders: ${s.allowedFolders.join(", ")}.
-Email accounts: ${s.emailAccounts.length ? s.emailAccounts.map((a) => a.user).join(", ") + (s.emailAccounts.length > 1 ? ' (pass "account" to email tools to pick one)' : "") : "none connected"}.${s.dryRun ? "\nDRY-RUN MODE is ON: file moves/deletes are queued as a plan for the user to approve. Say so in your summary." : ""}
+Email accounts: ${s.emailAccounts.length ? s.emailAccounts.map((a) => a.user).join(", ") + (s.emailAccounts.length > 1 ? ' (pass "account" to email tools to pick one)' : "") : "none connected"}. Only tell the user an email was moved, deleted or marked read if the tool result says so, with the numbers it gives.${s.dryRun ? "\nDRY-RUN MODE is ON: file moves/deletes are queued as a plan for the user to approve. Say so in your summary." : ""}
 
 How to work:
 - Use tools to act; don't just describe what you would do. Plan briefly, then go. You have at most ${s.maxSteps} tool steps, so batch work sensibly (e.g. list a folder once, then move files).
