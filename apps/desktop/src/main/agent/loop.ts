@@ -16,7 +16,7 @@ import type { ChatItem, Helper, Settings, TaskStep } from "../../shared/types";
 import type { ChatHub, ChatSession } from "../services/chats";
 import { getSettings, helperById } from "../services/settings";
 import { browsers } from "../services/webview";
-import { classify, closeAppSession, sessionFor, type AcpClient } from "./acp";
+import { classify, closeAppSession, hideAppNoise, sessionFor, type AcpClient } from "./acp";
 import { setAppStatus } from "./apps";
 import { explain, nameOf, NoBrainError, providerReady, think } from "./brain";
 import { mcpServerFor, registerToolset, unregisterToolset } from "./mcpHost";
@@ -311,7 +311,8 @@ export class Agent {
             if (!message || (mid && mid !== lastMessageId)) message = { id: uid(), text: "" };
             lastMessageId = mid;
             message.text += content.text;
-            session.upsertItem({ id: message.id, kind: "assistant", text: message.text, at: Date.now() });
+            const shown = hideAppNoise(message.text);
+            if (shown) session.upsertItem({ id: message.id, kind: "assistant", text: shown, at: Date.now() });
             session.setRun({ phase: "working", step, maxSteps: max, label: `${appLabel} is writing…` });
             return;
           }

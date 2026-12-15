@@ -4,6 +4,8 @@
  * Spec: agentclientprotocol.com/protocol/v1
  */
 import { spawn, type ChildProcess } from "node:child_process";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { app, shell } from "electron";
 import { launchSpec, openTerminal, setAppStatus, type LaunchSpec } from "./apps";
 
@@ -342,6 +344,29 @@ export async function signInApp(appId: string, title: string, onOutput: (text: s
 
 /* ------------------------------ sessions ------------------------------- */
 
+/** Git Bash, which Claude Code uses on Windows to run "hooks" from its settings */
+function hasGitBash() {
+  if (process.platform !== "win32") return true;
+  if (process.env.CLAUDE_CODE_GIT_BASH_PATH && existsSync(process.env.CLAUDE_CODE_GIT_BASH_PATH)) return true;
+  const roots = [process.env.ProgramFiles, process.env["ProgramFiles(x86)"], process.env.LOCALAPPDATA && join(process.env.LOCALAPPDATA, "Programs")];
+  return roots.some((r) => r && existsSync(join(r, "Git", "bin", "bash.exe")));
+}
+
+/**
+ * Extra session options for particular apps.
+ * Claude: on Windows without Git Bash, hooks from Claude's own settings (written for bash) run in
+ * PowerShell, usually fail, and Claude posts a warning about it into every chat. Turn them off there.
+ */
+function sessionExtras(appId: string): Json {
+  if (appId === "claude-acp" && !hasGitBash()) return { _meta: { claudeCode: { options: { settings: { disableAllHooks: true } } } } };
+  return {};
+}
+
+/** Notices an app prints for its own setup rather than for you (they're about its settings, not your task). */
+export function hideAppNoise(text: string): string {
+  return text.replace(/(^|\n)>?\s*\*\*Warning:\*\*\s*Git Bash wasn[’']t found[\s\S]*?(?=\n\s*\n|$)\n*/g, "$1").trimStart();
+}
+
 interface LiveSession {
   appId: string;
   client: AcpClient;
@@ -384,7 +409,7 @@ export async function sessionFor(
   wire(client);
   try {
     await client.initialize();
-    const r = await client.request("session/new", { cwd, mcpServers: [mcpServer] }, 120_000);
+    const r = await client.request("session/new", { cwd, mcpServers: [mcpServer], ...sessionExtras(appId) }, 120_000);
     const s: LiveSession = { appId, client, sessionId: String(r.sessionId), timer: setTimeout(() => closeAppSession(chatId), IDLE_MS) };
     live.set(chatId, s);
     setAppStatus(appId, "ready");
