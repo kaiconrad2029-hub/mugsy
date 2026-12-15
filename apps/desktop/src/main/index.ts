@@ -18,6 +18,7 @@ import { detectProvider, testEmail } from "./services/email";
 import { getSettings, updateSettings } from "./services/settings";
 import { checkVault, deleteSite, getSecret, hasSecret, listSites, saveSite, setSecret, unreadableSecrets, vaultStatus } from "./services/vault";
 import { checkForUpdates, installUpdate, startUpdates, updateStatus } from "./services/updates";
+import { cancelMicrosoftSignIn, microsoftReady, saveMicrosoftTokens, signInWithMicrosoft } from "./services/microsoft";
 import { browsers } from "./services/webview";
 
 let win: BrowserWindow | null = null;
@@ -44,8 +45,11 @@ function lostSecretLabels(s: Settings): string[] {
       const k = s.apiKeys.find((x) => `apiKey:${x.id}` === n);
       if (k) out.push(`your ${nameOf(`key:${k.id}` as ProviderId, s)} key (Settings → AI brain)`);
     } else if (n.startsWith("emailPassword:")) {
-      const a = s.emailAccounts.find((x) => `emailPassword:${x.id}` === n);
+      const a = s.emailAccounts.find((x) => `emailPassword:${x.id}` === n && x.auth !== "microsoft");
       if (a) out.push(`the app password for ${a.user} (Email)`);
+    } else if (n.startsWith("emailOAuth:")) {
+      const a = s.emailAccounts.find((x) => `emailOAuth:${x.id}` === n);
+      if (a) out.push(`the Microsoft sign-in for ${a.user} (Email)`);
     } else if (n.startsWith("site:")) {
       const site = listSites().find((x) => `site:${x.id}` === n);
       if (site) out.push(`the password for ${site.name} (Logins)`);
@@ -62,7 +66,8 @@ async function view(s: Settings = getSettings()): Promise<SettingsView> {
     hasBrain: s.providerOrder.some((p) => p.startsWith("app:") || providerReady(p, s)),
     providerKeys: Object.fromEntries(s.providerOrder.map((p) => [p, p.startsWith("app:") ? true : providerReady(p, s)])),
     providerNames: Object.fromEntries(s.providerOrder.map((p) => [p, nameOf(p, s)])),
-    emailReady: Object.fromEntries(s.emailAccounts.map((a) => [a.id, hasSecret(`emailPassword:${a.id}`)])),
+    emailReady: Object.fromEntries(s.emailAccounts.map((a) => [a.id, hasSecret(a.auth === "microsoft" ? `emailOAuth:${a.id}` : `emailPassword:${a.id}`)])),
+    microsoftSignIn: microsoftReady(),
     vault: await vaultStatus(),
     lostSecrets: lostSecretLabels(s),
     platform: process.platform,
@@ -229,9 +234,38 @@ function registerIpc() {
     }
     return { ...result, settings: await view() };
   });
+  /** "Sign in with Microsoft": add the account, or sign an existing one in again */
+  ipcMain.handle("email:connectMicrosoft", async (_e, address: string) => {
+    const typed = String(address).trim();
+    try {
+      const { tokens, address: user } = await signInWithMicrosoft(typed);
+      const provider = await detectProvider(user);
+      const all = getSettings().emailAccounts;
+      const existing = all.find((a) => a.user.toLowerCase() === user.toLowerCase() || a.user.toLowerCase() === typed.toLowerCase());
+      const id = existing?.id ?? randomUUID().slice(0, 8);
+      const testServers = process.env.MUGGO_TEST_MAIL_SERVERS ? (JSON.parse(process.env.MUGGO_TEST_MAIL_SERVERS) as Partial<EmailSettings>) : {};
+      const account: EmailAccount = { id, preset: provider.id, user, ...provider.servers, ...testServers, auth: "microsoft" };
+      const before = existing ? await getSecret(`emailOAuth:${id}`) : null;
+      await saveMicrosoftTokens(id, tokens);
+      await updateSettings({ emailAccounts: existing ? all.map((a) => (a.id === id ? account : a)) : [...all, account] });
+      const result = await testEmail(id);
+      if (!result.ok) {
+        // don't keep a setup that doesn't work: put things back as they were
+        await updateSettings({ emailAccounts: all });
+        await setSecret(`emailOAuth:${id}`, before ?? "");
+      } else if (existing) {
+        await setSecret(`emailPassword:${id}`, ""); // it used an app password before
+      }
+      return { ...result, settings: await view() };
+    } catch (e) {
+      return { ok: false, message: e instanceof Error ? e.message : String(e), settings: await view() };
+    }
+  });
+  ipcMain.handle("email:cancelSignIn", () => cancelMicrosoftSignIn());
   ipcMain.handle("email:test", (_e, id: string) => testEmail(String(id)));
   ipcMain.handle("email:disconnect", async (_e, id: string) => {
     await setSecret(`emailPassword:${String(id)}`, "");
+    await setSecret(`emailOAuth:${String(id)}`, "");
     await updateSettings({ emailAccounts: getSettings().emailAccounts.filter((a) => a.id !== id) });
     return view();
   });

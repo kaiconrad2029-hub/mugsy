@@ -41,6 +41,7 @@ export function installMockApiIfNeeded() {
     providerKeys: { chatgpt: false, groq: new URLSearchParams(location.search).has("key"), mistral: false, gemini: false, ollama: false },
     emailReady: {},
     lostSecrets: [],
+    microsoftSignIn: false,
     vault: { available: true, weak: false },
     platform: "preview",
     homeDir: "/Users/you",
@@ -335,6 +336,8 @@ export function installMockApiIfNeeded() {
         return { ok: true, message: "Connected (preview).", settings };
       },
       test: async () => ({ ok: true, message: "Preview mode — pretend inbox has 3 unread emails." }),
+      connectMicrosoft: async () => ({ ok: false, message: "Not available in the preview.", settings }),
+      cancelSignIn: async () => {},
       disconnect: async (id) => {
         const emailReady = { ...settings.emailReady };
         delete emailReady[id];
