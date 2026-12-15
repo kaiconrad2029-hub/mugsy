@@ -34,14 +34,9 @@ export interface EmailSettings {
   smtpSecure: boolean;
 }
 
-/**
- * one connected mailbox. Its app password lives in the vault as `emailPassword:<id>`, or, for
- * "Sign in with Microsoft" accounts, its tokens as `emailOAuth:<id>`.
- */
+/** one connected mailbox (its app password lives in the vault as `emailPassword:<id>`) */
 export interface EmailAccount extends EmailSettings {
   id: string;
-  /** how Muggo signs in to it (default "password") */
-  auth?: "password" | "microsoft";
 }
 
 /** free AI services Muggo can use; when one runs out it moves on to the next */
@@ -144,8 +139,6 @@ export interface SettingsView extends Settings {
   emailReady: Record<string, boolean>;
   /** saved keys/passwords that couldn't be unlocked (copied from Mugsy) and need entering again */
   lostSecrets: string[];
-  /** "Sign in with Microsoft" is set up in this build (Muggo has a Microsoft app ID) */
-  microsoftSignIn: boolean;
   vault: VaultStatus;
   platform: string;
   homeDir: string;
@@ -177,7 +170,7 @@ export interface SavedSiteInput {
   password?: string;
 }
 
-export type SecretName = "groqKey" | "mistralKey" | "geminiKey" | "emailPassword" | "chatgptAuth" | `apiKey:${string}` | `emailPassword:${string}` | `emailOAuth:${string}`;
+export type SecretName = "groqKey" | "mistralKey" | "geminiKey" | "emailPassword" | "chatgptAuth" | `apiKey:${string}` | `emailPassword:${string}`;
 
 export interface PlannedOp {
   id: string;
@@ -352,8 +345,6 @@ export interface EmailProviderInfo {
   servers: Omit<EmailSettings, "user" | "preset">;
   /** how we figured it out */
   detectedBy: "domain" | "mx" | "guess";
-  /** this provider uses an account sign-in in the browser instead of an app password */
-  signIn?: "microsoft";
 }
 
 export const DEFAULT_MODELS = ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "llama-3.3-70b-versatile"];

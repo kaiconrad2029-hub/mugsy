@@ -8,7 +8,6 @@ import nodemailer from "nodemailer";
 import { promises as dns } from "node:dns";
 import type { EmailAccount, EmailProviderInfo, TestResult } from "../../shared/types";
 import { getSettings } from "./settings";
-import { microsoftAccessToken } from "./microsoft";
 import { getSecret } from "./vault";
 
 export interface EmailSummary {
@@ -94,14 +93,10 @@ export const PROVIDERS: Record<string, Provider> = {
   outlook: {
     id: "outlook",
     name: "Outlook / Hotmail",
-    supported: true,
-    signIn: "microsoft",
-    steps: [
-      "Click “Sign in with Microsoft”. Microsoft's own sign-in page opens in your browser.",
-      "Sign in and allow Muggo to read and send your mail.",
-      "Come back here. Muggo checks the connection by itself.",
-    ],
-    note: "School and work accounts: your IT team may have to approve Muggo first. If Microsoft says “Need admin approval”, that's their decision.",
+    supported: false,
+    steps: [],
+    note:
+      "Microsoft no longer lets mail apps sign in to Outlook.com, Hotmail or Live with a password or app password — they require “Sign in with Microsoft”, which this version of Muggo doesn't have yet. A Gmail, Yahoo or iCloud address works today.",
     servers: { imapHost: "outlook.office365.com", imapPort: 993, imapSecure: true, smtpHost: "smtp.office365.com", smtpPort: 587, smtpSecure: false },
   },
   proton: {
@@ -197,22 +192,18 @@ export const accountAddresses = () => getSettings().emailAccounts.map((a) => a.u
 
 async function creds(account?: string) {
   const cfg = resolveAccount(account);
-  if (cfg.auth === "microsoft") {
-    const accessToken = await microsoftAccessToken(cfg.id, cfg.user);
-    return { cfg, imapAuth: { user: cfg.user, accessToken }, smtpAuth: { type: "OAuth2" as const, user: cfg.user, accessToken } };
-  }
   const pass = await getSecret(`emailPassword:${cfg.id}`);
   if (!pass) throw new Error(`The password for ${cfg.user} is missing. Ask the user to reconnect it in Email.`);
-  return { cfg, imapAuth: { user: cfg.user, pass }, smtpAuth: { user: cfg.user, pass } };
+  return { cfg, pass };
 }
 
 async function withImap<T>(account: string | undefined, fn: (c: ImapFlow) => Promise<T>): Promise<T> {
-  const { cfg, imapAuth } = await creds(account);
+  const { cfg, pass } = await creds(account);
   const client = new ImapFlow({
     host: cfg.imapHost,
     port: cfg.imapPort,
     secure: cfg.imapSecure,
-    auth: imapAuth,
+    auth: { user: cfg.user, pass },
     logger: false,
   });
   await client.connect();
@@ -347,12 +338,12 @@ export async function markRead(account: string | undefined, uids: number[], fold
 }
 
 export async function sendEmail(account: string | undefined, opts: { to: string; subject: string; body: string; inReplyTo?: string; cc?: string }) {
-  const { cfg, smtpAuth } = await creds(account);
+  const { cfg, pass } = await creds(account);
   const transport = nodemailer.createTransport({
     host: cfg.smtpHost,
     port: cfg.smtpPort,
     secure: cfg.smtpSecure,
-    auth: smtpAuth,
+    auth: { user: cfg.user, pass },
   });
   const info = await transport.sendMail({
     from: cfg.user,
@@ -368,7 +359,7 @@ export async function sendEmail(account: string | undefined, opts: { to: string;
 
 export async function testEmail(account?: string): Promise<TestResult> {
   try {
-    const { cfg, smtpAuth } = await creds(account);
+    const { cfg, pass } = await creds(account);
     const count = await withImap(account, async (c) => {
       const status = await c.status("INBOX", { unseen: true, messages: true });
       return status || { messages: undefined, unseen: undefined };
@@ -377,32 +368,11 @@ export async function testEmail(account?: string): Promise<TestResult> {
       host: cfg.smtpHost,
       port: cfg.smtpPort,
       secure: cfg.smtpSecure,
-      auth: smtpAuth,
+      auth: { user: cfg.user, pass },
     });
-    let sendNote = " Sending works too.";
-    try {
-      await transport.verify();
-    } catch (e) {
-      // Microsoft 365 often has sending from mail apps (SMTP) turned off while reading still works
-      if (resolveAccount(account).auth !== "microsoft") throw e;
-      sendNote = " Reading works, but this mailbox doesn't allow sending from mail apps (SMTP is turned off), so helpers can't send from it.";
-    }
-    return { ok: true, message: `Connected! Inbox has ${count.messages ?? "?"} messages (${count.unseen ?? 0} unread).${sendNote}` };
+    await transport.verify();
+    return { ok: true, message: `Connected! Inbox has ${count.messages ?? "?"} messages (${count.unseen ?? 0} unread). Sending works too.` };
   } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e);
-    const cfg = (() => {
-      try {
-        return resolveAccount(account);
-      } catch {
-        return null;
-      }
-    })();
-    if (cfg?.auth === "microsoft" && /AUTHENTICATE failed|authentication failed|Invalid credentials|AUTHENTICATIONFAILED|Command failed/i.test(msg))
-      return {
-        ok: false,
-        message:
-          "You signed in, but this mailbox doesn't let mail apps read it (IMAP is turned off). Schools and companies often switch it off — only their IT can turn it on.",
-      };
-    return { ok: false, message: msg };
+    return { ok: false, message: e instanceof Error ? e.message : String(e) };
   }
 }

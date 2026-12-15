@@ -45,7 +45,6 @@ export function EmailScreen() {
                   id={a.id}
                   address={a.user}
                   ready={settings.emailReady[a.id] ?? false}
-                  microsoft={a.auth === "microsoft"}
                   onFix={() => setAdding(a.user)}
                   onRemove={async () => {
                     const next = await window.mugsy.email.disconnect(a.id);
@@ -99,21 +98,7 @@ export function EmailScreen() {
   );
 }
 
-function AccountRow({
-  id,
-  address,
-  ready,
-  microsoft,
-  onFix,
-  onRemove,
-}: {
-  id: string;
-  address: string;
-  ready: boolean;
-  microsoft: boolean;
-  onFix: () => void;
-  onRemove: () => void;
-}) {
+function AccountRow({ id, address, ready, onFix, onRemove }: { id: string; address: string; ready: boolean; onFix: () => void; onRemove: () => void }) {
   const [status, setStatus] = useState<TestResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(false);
@@ -123,11 +108,11 @@ function AccountRow({
         <MugHelperAvatar variant="classic-cream" state={ready ? "happy" : "idle"} size={48} />
         <div className="min-w-0 flex-1">
           <p className="truncate font-extrabold">{address}</p>
-          <p className="text-xs text-ink-soft">{ready ? (microsoft ? "Connected with Microsoft sign-in" : "Connected") : microsoft ? "Needs signing in again" : "Needs its app password again"}</p>
+          <p className="text-xs text-ink-soft">{ready ? "Connected" : "Needs its app password again"}</p>
         </div>
         {!ready ? (
           <button className="mg-btn-primary text-sm" onClick={onFix}>
-            {microsoft ? "Sign in again" : "Re-enter password"}
+            Re-enter password
           </button>
         ) : null}
         <button
@@ -181,8 +166,7 @@ function Wizard({
   const [password, setPassword] = useState("");
   const [servers, setServers] = useState<Omit<EmailSettings, "user" | "preset"> | null>(null);
   const [opened, setOpened] = useState(false);
-  const [busy, setBusy] = useState<"" | "detect" | "connect" | "microsoft">("");
-  const microsoftOn = useStore((s) => s.settings?.microsoftSignIn ?? false);
+  const [busy, setBusy] = useState<"" | "detect" | "connect">("");
   const [error, setError] = useState("");
 
   const validAddress = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address.trim());
@@ -212,19 +196,6 @@ function Wizard({
         setPassword("");
         onDone(r.settings);
       } else setError(r.message);
-    } catch (e) {
-      setError(cleanErr(e));
-    }
-    setBusy("");
-  };
-
-  const signInMicrosoft = async () => {
-    setBusy("microsoft");
-    setError("");
-    try {
-      const r = await window.mugsy.email.connectMicrosoft(address.trim());
-      if (r.ok) onDone(r.settings);
-      else setError(r.message);
     } catch (e) {
       setError(cleanErr(e));
     }
@@ -283,48 +254,7 @@ function Wizard({
       </Step>
 
       {provider ? (
-        provider.signIn === "microsoft" ? (
-          <Step n={2} title="Sign in with Microsoft" last>
-            {microsoftOn ? (
-              <>
-                <ol className="mb-4 space-y-1.5 text-sm">
-                  {provider.steps.map((s, i) => (
-                    <li key={i} className="flex gap-2.5">
-                      <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full border-2 border-outline bg-tile text-[11px] font-black">{i + 1}</span>
-                      <span>{s}</span>
-                    </li>
-                  ))}
-                </ol>
-                <div className="flex flex-wrap items-center gap-2">
-                  <button className="mg-btn-primary" disabled={busy === "microsoft"} onClick={() => void signInMicrosoft()}>
-                    {busy === "microsoft" ? "Waiting for you in the browser…" : "Sign in with Microsoft"}
-                  </button>
-                  {busy === "microsoft" ? (
-                    <button className="mg-btn-ghost text-sm" onClick={() => void window.mugsy.email.cancelSignIn()}>
-                      Cancel
-                    </button>
-                  ) : null}
-                </div>
-                <p className="mg-hint mt-2 flex items-center gap-1.5">
-                  <IconLock size={16} /> You sign in on Microsoft's own page. Muggo never sees your password; it keeps a sign-in token in your computer's vault.
-                </p>
-                {provider.note ? (
-                  <div className="mt-3">
-                    <Notice>
-                      <span className="flex items-start gap-2.5">
-                        <IconBean size={20} className="shrink-0" /> {provider.note}
-                      </span>
-                    </Notice>
-                  </div>
-                ) : null}
-              </>
-            ) : (
-              <Notice tone="warn">
-                Sign in with Microsoft isn&apos;t switched on in this copy of Muggo yet. A Gmail, Yahoo or iCloud address works today.
-              </Notice>
-            )}
-          </Step>
-        ) : provider.supported ? (
+        provider.supported ? (
           <>
             {/* Step 2 */}
             <Step n={2} title={`Get a ${provider.name} app password`} done={opened}>

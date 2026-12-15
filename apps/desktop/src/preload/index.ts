@@ -65,9 +65,6 @@ const api = {
     detect: (address: string): Promise<EmailProviderInfo> => ipcRenderer.invoke("email:detect", address),
     connect: (address: string, password: string, servers?: Partial<EmailSettings>): Promise<TestResult & { settings: SettingsView }> =>
       ipcRenderer.invoke("email:connect", address, password, servers),
-    /** "Sign in with Microsoft" in the browser; adds the account (or signs it in again) */
-    connectMicrosoft: (address: string): Promise<TestResult & { settings: SettingsView }> => ipcRenderer.invoke("email:connectMicrosoft", address),
-    cancelSignIn: (): Promise<void> => ipcRenderer.invoke("email:cancelSignIn"),
     test: (id: string): Promise<TestResult> => ipcRenderer.invoke("email:test", id),
     disconnect: (id: string): Promise<SettingsView> => ipcRenderer.invoke("email:disconnect", id),
   },
